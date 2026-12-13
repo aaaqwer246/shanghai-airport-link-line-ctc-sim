@@ -1,0 +1,3722 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<!-- 微信公众号：Guillaume的工作间 -->
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>机场联络线 · 行车调度仿真终端</title>
+<style>
+/* 微信公众号：Guillaume的工作间 */
+/* ============================================================
+ * 机场联络线 行车调度指挥系统 · 样式
+ * 参照：地铁 ATS 工作站人机界面规范配色（蓝标题栏/深灰底/绿色运行色）
+ * ============================================================ */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg: #0b0e12;
+  --panel: #10151c;
+  --panel2: #0c1116;
+  --line: #2a3644;
+  --line2: #1c2632;
+  --txt: #d9e2ec;
+  --dim: #7b8ea3;
+  --dim2: #4e6076;
+  --cyan: #22d3ee;
+  --blue: #4da3ff;
+  --green: #35d435;
+  --amber: #fbbf24;
+  --red: #ff4d40;
+  --mono: Consolas, "Courier New", monospace;
+}
+
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--txt);
+  font: 12.5px/1.5 "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+  overflow: hidden;
+}
+#app { display: flex; flex-direction: column; height: 100vh; }
+
+/* ---------------- 标题栏（深蓝，仿调度系统） ---------------- */
+#titlebar {
+  display: flex; align-items: center; gap: 18px;
+  height: 40px; padding: 0 14px;
+  background: linear-gradient(180deg, #17335e, #102542);
+  border-bottom: 1px solid #2b4a7a;
+  flex: 0 0 auto;
+}
+.tb-left { display: flex; align-items: center; gap: 8px; }
+.tb-app { font-size: 15px; font-weight: 700; color: #eaf3ff; letter-spacing: 1px; }
+.tb-sub { font-size: 11px; color: #9db8dc; }
+.tb-sep { color: #3c5f92; }
+#publisherMark {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  padding-left: 12px;
+  border-left: 1px solid var(--line2);
+  font-size: 12px;
+  color: var(--cyan);
+}
+.tb-mid { display: flex; align-items: center; gap: 12px; margin-left: 8px; }
+#modeLabel { font-size: 11px; color: #9db8dc; }
+.tb-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+#clock { font: 700 19px/1 var(--mono); color: #7dffb0; letter-spacing: 1px; text-shadow: 0 0 8px rgba(80,255,150,.35); }
+#dateLine { font-size: 11px; color: #9db8dc; }
+
+.led { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; padding: 3px 9px; border-radius: 3px; border: 1px solid; }
+.led i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.led.ok { border-color: #1c5c2a; color: #86efac; background: rgba(53,212,53,.08); }
+.led.ok i { background: var(--green); box-shadow: 0 0 7px var(--green); }
+.led.warn { border-color: #71551a; color: #fde68a; background: rgba(251,191,36,.08); }
+.led.warn i { background: var(--amber); box-shadow: 0 0 7px var(--amber); }
+.led.alert { border-color: #6e2620; color: #ffb3ae; background: rgba(255,77,64,.1); }
+.led.alert i { background: var(--red); box-shadow: 0 0 8px var(--red); animation: blink .9s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+
+/* ---------------- 工具栏 ---------------- */
+#menubar {
+  display: flex; align-items: center; gap: 4px;
+  height: 36px; padding: 0 10px;
+  background: #131a24; border-bottom: 1px solid var(--line2);
+  flex: 0 0 auto;
+}
+.tools { margin-left: auto; display: flex; align-items: center; gap: 5px; }
+.tsep { width: 1px; height: 18px; background: var(--line); margin: 0 5px; }
+.lb { font-size: 10.5px; color: var(--dim2); }
+button.gbtn {
+  font: 11.5px/1 "Microsoft YaHei", sans-serif; color: #08130a;
+  background: linear-gradient(180deg, #59c95c, #2f9a37);
+  border: 1px solid #1d6d27; border-radius: 3px;
+  padding: 6px 11px; cursor: pointer;
+}
+button.gbtn:hover { filter: brightness(1.12); }
+button.gbtn.on { background: linear-gradient(180deg, #7dff7f, #3fb648); box-shadow: 0 0 8px rgba(80,220,90,.5); }
+.sel {
+  background: #0d1622; color: var(--txt); border: 1px solid #26374c;
+  border-radius: 3px; padding: 5px 6px; font: 11.5px "Microsoft YaHei", sans-serif;
+}
+
+/* ---------------- 主体 ---------------- */
+#main { flex: 1; display: flex; gap: 6px; padding: 6px; min-height: 0; }
+#viewCol { position: relative; flex: 1; display: flex; flex-direction: column; gap: 0; min-width: 0;
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+#viewTabs {
+  display: flex; align-items: center; gap: 2px; height: 32px; padding: 0 8px;
+  background: #131a24; border-bottom: 1px solid var(--line2); flex: 0 0 auto;
+}
+.vt {
+  font: 12px/1 "Microsoft YaHei", sans-serif; color: #9db0c4;
+  background: transparent; border: 1px solid transparent; border-radius: 3px 3px 0 0;
+  padding: 7px 14px; cursor: pointer;
+}
+.vt:hover { color: #e2ecf8; }
+.vt.on { color: #fff; background: #1c2940; border-color: #2c405e; }
+.vt-hint { margin-left: auto; font-size: 10.5px; color: var(--dim2); }
+#graphCanvas { flex: 1; width: 100%; min-height: 0; display: block; cursor: crosshair; }
+#graphCanvas.grabbing { cursor: grabbing; }
+#yardCanvas { flex: 1; width: 100%; min-height: 0; display: block; cursor: crosshair; }
+#yardCanvas.grabbing { cursor: grabbing; }
+.hidden { display: none !important; }
+
+/* ---------------- 右栏 ---------------- */
+#sideCol { width: 404px; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 4px;
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.panel-h {
+  display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px;
+  background: linear-gradient(180deg, #1a2840, #141f30); border-bottom: 1px solid var(--line2);
+  font-size: 12px; font-weight: 600; color: #cfe0f2; flex: 0 0 auto;
+}
+.panel-h .ph-count { font-size: 10.5px; color: var(--dim); font-weight: 400; }
+.panel-b { flex: 1; min-height: 0; }
+.scroll { overflow-y: auto; }
+
+#trainPanel { flex: 1.25; }
+#alarmPanel { flex: 1; min-height: 150px; }
+
+/* 列车信息表 */
+table.ltt { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+table.ltt th {
+  position: sticky; top: 0; background: #131c2a; color: var(--dim);
+  font-weight: 500; text-align: left; padding: 5px 8px; font-size: 10px;
+  border-bottom: 1px solid var(--line2);
+}
+table.ltt td { padding: 4px 8px; border-bottom: 1px solid #101a26; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; }
+table.ltt tbody tr { cursor: pointer; }
+table.ltt tbody tr:hover { background: rgba(77,163,255,.07); }
+table.ltt tbody tr.sel { background: rgba(34,211,238,.13); box-shadow: inset 3px 0 0 var(--cyan); }
+.c-id { font-family: var(--mono); font-weight: 700; }
+.c-dir { font-style: normal; font-size: 9px; margin-left: 3px; padding: 0 3px; border-radius: 2px; color: #04121f; }
+.c-dir.down { background: #4da3ff; }
+.c-dir.up { background: #b48cff; }
+.c-set { font-family: var(--mono); color: var(--dim); }
+.c-pos { color: #bfd0e8; }
+table.ltt td.c-pos { white-space: normal; overflow-wrap: anywhere; line-height: 1.45; }
+.st-run { color: #7ddc82; }
+.st-pre { color: #9db0c4; }
+.st-done { color: #5c6f83; }
+
+/* 事件日志 */
+.alm {
+  display: flex; align-items: baseline; gap: 7px;
+  padding: 4px 9px; font-size: 11px; border-bottom: 1px solid #101a26;
+  line-height: 1.45;
+}
+.alm .a-lv { flex: 0 0 34px; font-weight: 700; font-family: var(--mono); font-size: 10.5px; color: #6f8399; }
+.alm .a-t { flex: 0 0 56px; font-family: var(--mono); font-size: 10px; color: var(--dim); }
+.alm .a-x { flex: 1; color: #cfdcea; }
+/* 待避=红、调度指令=黄、区段=青，其余（始发/终到/系统）灰 */
+.alm.al-hold .a-lv, .alm.al-hold .a-x { color: #ff7a6e; }
+.alm.al-delay .a-lv, .alm.al-delay .a-x { color: #ffcf70; }
+.alm.al-single .a-lv { color: #6fd8ff; }
+.alm.al-sys .a-lv { color: #7ddc82; }
+
+/* ---------------- 状态栏 ---------------- */
+#statusbar {
+  display: flex; align-items: center; gap: 16px;
+  height: 26px; padding: 0 12px; flex: 0 0 auto;
+  background: linear-gradient(180deg, #16233a, #111b2c);
+  border-top: 1px solid #2b4a7a;
+  font-size: 11px; color: #9db8dc;
+}
+#statusbar b { font-family: var(--mono); color: #e2ecf8; }
+#statusbar b.ok { color: #7dffb0; }
+#statusbar b.hot { color: #ff8a80; }
+.sb-right { margin-left: auto; color: #5e7699; font-size: 10px; }
+
+/* ---------------- 提示 / 弹窗 ---------------- */
+#graphTip {
+  position: fixed; z-index: 60; width: 246px; pointer-events: none; opacity: 0; transition: opacity .12s;
+  background: rgba(8,14,24,.97); border: 1px solid #2b4570; border-radius: 5px;
+  padding: 8px 10px; box-shadow: 0 8px 24px rgba(0,0,0,.65); font-size: 11px;
+}
+#graphTip.on { opacity: 1; }
+.tp-head { font: 700 13px var(--mono); color: #fff; margin-bottom: 4px; }
+.tp-dir { font-size: 10px; margin-left: 4px; }
+.tp-dir.down { color: #4da3ff; }
+.tp-dir.up { color: #b48cff; }
+.tp-set { float: right; font-family: var(--mono); color: var(--dim); font-weight: 400; font-size: 10px; }
+.tp-row { color: var(--dim); margin-top: 2px; }
+.tp-row b { color: #d7e3f4; font-weight: 500; }
+.tp-row b.warn { color: var(--red); }
+
+#toast {
+  position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%) translateY(16px);
+  background: rgba(20,52,86,.96); color: #d8ecff; border: 1px solid #3a72ad;
+  padding: 8px 18px; border-radius: 4px; font-size: 12px; opacity: 0; pointer-events: none;
+  transition: all .25s; z-index: 70; box-shadow: 0 6px 20px rgba(0,0,0,.5);
+}
+#toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+#modal {
+  position: fixed; inset: 0; background: rgba(2,5,10,.72);
+  display: none; align-items: center; justify-content: center; z-index: 50;
+}
+#modal.on { display: flex; }
+.m-box {
+  width: min(920px, 94vw); max-height: 88vh; overflow: auto;
+  background: #0e1520; border: 1px solid #33517e; border-radius: 6px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.65);
+}
+.m-head {
+  display: flex; align-items: center; gap: 10px; padding: 11px 16px;
+  background: linear-gradient(180deg, #1a2840, #141f30);
+  border-bottom: 1px solid var(--line2); position: sticky; top: 0; z-index: 2;
+}
+.m-head h3 { font: 700 17px var(--mono); color: #fff; }
+.m-sub { font-size: 11px; color: var(--dim); font-weight: 400; font-family: inherit; margin-left: 6px; }
+.m-head button { margin-left: auto; font: 12px "Microsoft YaHei"; color: #d8e4f2; background: #22304a; border: 1px solid #33517e; border-radius: 3px; padding: 6px 12px; cursor: pointer; }
+#modalBody { display: grid; grid-template-columns: minmax(0,1fr) 300px; gap: 14px; padding: 14px 16px; }
+.m-h { font-size: 11px; color: var(--blue); letter-spacing: .5px; margin-bottom: 6px; }
+.m-sec { margin-bottom: 12px; }
+.m-kv { display: flex; justify-content: space-between; font-size: 11.5px; padding: 3px 0; color: var(--dim); border-bottom: 1px dashed #1a2635; }
+.m-kv b { color: #d7e3f4; font-weight: 500; }
+.m-kv b.warn { color: var(--red); }
+.m-kv u { color: var(--cyan); text-decoration: none; }
+table.m-tbl { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+table.m-tbl th { text-align: left; color: var(--dim); font-weight: 500; font-size: 10px; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+table.m-tbl td { padding: 4px 6px; border-bottom: 1px solid #141f2c; font-family: var(--mono); }
+table.m-tbl tr.past td { color: #7d92b0; }
+table.m-tbl tr.now td { color: #fff; background: rgba(34,211,238,.08); }
+table.m-tbl tr.next td { color: #b9cbe4; }
+.m-tip { font-size: 10px; color: var(--dim2); margin-top: 6px; line-height: 1.6; }
+
+@media (max-width: 1500px) { #sideCol { width: 356px; } }
+
+/* 调度工作站：平面符号、固定窗格、克制的色彩。所有动态字段取自引擎。 */
+:root { --bg: #090c10; --panel: #10161e; --line: #33414e; --dim2: #8595a4; }
+#titlebar { height: 44px; background: #173049; border-bottom-color: #4a6174; }
+.tb-app { font-size: 14px; letter-spacing: .3px; }
+.tb-sub { color: #bac8d4; }
+#clock { color: #e4f5ff; text-shadow: none; font-size: 22px; }
+#dateLine { color: #a7bccb; }
+.led { border-radius: 1px; }
+.led i { box-shadow: none !important; width: 6px; height: 6px; }
+#menubar { height: auto; min-height: 42px; flex-wrap: wrap; padding: 6px 10px; gap: 8px; background: #151e27; }
+.tools { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.screen-btn, button.gbtn { background: #22313e; border: 1px solid #4a5d6e; border-radius: 2px; color: #dbe7ef; padding: 6px 9px; font: 11px/1.1 "Microsoft YaHei", sans-serif; cursor: pointer; }
+.screen-btn:hover, button.gbtn:hover { background: #304758; filter: none; }
+.screen-btn.on, button.gbtn.on { background: #224c62; color: #bcefff; border-color: #5f9cb6; box-shadow: none; }
+#btnPlay { background: #264934; border-color: #548969; color: #c8efd5; }
+#btnReset { color: #f0cd8c; }
+.sel { padding: 4px; background: #111b24; }
+#main { gap: 5px; padding: 5px; }
+#viewCol, .panel { border-radius: 1px; }
+#viewTabs { background: #14222e; height: 34px; }
+.vt { border-radius: 0; padding: 9px 12px; font-size: 11px; }
+.vt.on { background: #1d3849; border-color: #406178; border-bottom: 2px solid #73bddb; }
+.vt-hint { color: #91a4b5; }
+#sideCol { width: 350px; }
+.panel-h { background: #192a38; height: 30px; }
+#trainPanel { flex: 1.35; }
+table.ltt { table-layout: fixed; font-size: 11px; }
+table.ltt th, table.ltt td { padding: 6px 5px; }
+table.ltt th:nth-child(1) { width: 63px; } table.ltt th:nth-child(2) { width: 38px; }
+table.ltt th:nth-child(3) { width: 45px; } table.ltt th:nth-child(5) { width: 49px; }
+.alm { padding: 6px 9px; }
+#statusbar { gap: 16px; background: #132330; border-top-color: #334c5e; }
+.sb-right { color: #a3aeb9; }
+button:focus-visible, select:focus-visible { outline: 2px solid #b1e8ff; outline-offset: 2px; }
+
+/* 精简工作台：只保留配线、运行图和两个信息窗。 */
+.tools { width: 100%; margin-left: 0; }
+#btnFullscreen { margin-left: auto; }
+#trainPanel { flex: 0 0 38%; min-height: 220px; }
+#alarmPanel { flex: 1; min-height: 100px; }
+table.ltt th:nth-child(4) { width: auto; }
+.empty-state { padding: 24px 10px; color: var(--dim); text-align: center; }
+@media (max-width: 1250px) { .tb-mid, .vt-hint { display: none; } #sideCol { width: 310px; } }
+@media (max-width: 900px) { #sideCol { width: 275px; } #dateLine, .sb-right { display: none; } #statusbar { gap: 8px; font-size: 10px; } }
+@media (max-width: 640px) { body { overflow: auto; } #app { min-height: 900px; height: auto; } #main { flex-direction: column; } #viewCol { height: 600px; flex: none; } #sideCol { width: 100%; height: 550px; } #statusbar { flex-wrap: wrap; height: auto; padding: 6px; } .tb-app { font-size: 12px; } .tb-sub, .tb-sep { display: none; } .vt { padding: 9px 6px; } #modalBody { grid-template-columns: 1fr; } }
+
+/* CTC式工作终端：平面窗格和设备颜色，去掉渐变、发光与装饰边框。 */
+:root { --bg: #181a1c; --panel: #101212; --panel2: #000; --line: #5b6164; --line2: #34393b; --txt: #e2e4e2; --dim: #a0a7a7; --dim2: #879292; }
+body { font: 13px/1.5 "Microsoft YaHei", sans-serif; }
+#titlebar { height: 34px; background: #343a40; border-bottom: 1px solid #707679; gap: 14px; }
+.tb-app { font-size: 14px; letter-spacing: 0; color: #fff; }
+.tb-sub, #modeLabel, #dateLine { color: #c4caca; font-size: 11px; }
+#clock { font: bold 19px Consolas, monospace; color: #f6f3e8; text-shadow: none; }
+.led { background: transparent !important; padding: 2px 5px; border: 0; }
+.led i { width: 5px; height: 5px; }
+#menubar { padding: 5px 8px; min-height: 36px; background: #292e32; border-bottom-color: #62696d; }
+button.gbtn, .screen-btn, .sel, .m-head button { border-radius: 0; background: #3b4247; border: 1px solid #7c858a; color: #f0f0e8; font-size: 12px; padding: 5px 9px; box-shadow: none; }
+button.gbtn:hover, .screen-btn:hover { background: #505a61; }
+button.gbtn.on { background: #293b48; border-color: #8cb1cc; color: #bde0ff; }
+#btnPlay { background: #364638; border-color: #718a70; color: #e0f0dc; }
+#main { gap: 4px; padding: 4px; }
+#viewCol, .panel { border-color: #656c71; border-radius: 0; }
+#viewTabs { height: 29px; background: #30373c; padding: 0 5px; }
+.vt { font-size: 12px; border-radius: 0; padding: 7px 12px; }
+.vt.on { background: #151b20; border: 1px solid #747c82; color: #fff; }
+.vt-hint { font-size: 10px; color: #a7b2b6; }
+#sideCol { width: 375px; }
+.panel-h { background: #343b40; height: 29px; color: #edeedc; font-size: 12px; border-bottom-color: #62696d; }
+#trainPanel { flex: 0 0 37%; min-height: 225px; }
+#alarmPanel { flex: 1; }
+table.ltt { font-size: 12px; }
+table.ltt th { background: #242c30; font-size: 11px; color: #aebbbb; padding: 6px 5px; }
+table.ltt td { padding: 7px 5px; border-bottom-color: #2a3234; }
+table.ltt th:nth-child(1) { width: 65px; } table.ltt th:nth-child(2) { width: 37px; }
+table.ltt th:nth-child(3) { width: 63px; } table.ltt th:nth-child(4) { width: 41px; } table.ltt th:nth-child(5) { width: auto; }
+.c-id { color: #f7ef37; font-size: 13px; } .c-set { color: #aebec4; } .c-speed { color: #76d5e8; font: bold 12px Consolas, monospace; text-align: right; }
+.c-dir { font-size: 8px; margin-left: 2px; background: transparent !important; color: #a9bdc9; }
+.st-run { color: #90d29e; } .c-pos { color: #c9d1d1; }
+.alm { font-size: 12px; padding: 6px 7px; border-bottom-color: #252c2c; }
+.alm .a-t { font-size: 11px; color: #a0aaaa; } .alm .a-lv { flex-basis: 30px; }
+.alm .a-x { color: #d6dcdc; } .alm.al-single .a-lv { color: #84c4d8; }
+#statusbar { background: #292f33; border-top-color: #636d72; height: 25px; color: #c1c8cb; }
+#statusbar b { color: #efeedd; } .sb-right { color: #b0b9bc; }
+#graphTip, .m-box { border-radius: 0; box-shadow: none; background: #151b1e; border-color: #9ba7af; }
+.m-head { background: #343a40; } .m-kv { border-color: #3b454a; } .m-kv b { color: #e3eaed; }
+.m-tip { color: #a4afb2; } #modal { background: rgba(0,0,0,.48); }
+@media (max-width: 1250px) { #sideCol { width: 330px; } }
+@media (max-width: 900px) { #sideCol { width: 285px; } .tb-sub { display: none; } table.ltt th:nth-child(3) { width: 53px; } }
+@media (max-width: 640px) { #sideCol { width: 100%; } .tb-app { font-size: 12px; } }
+
+#limitPanel { flex: 0 0 auto; }
+#sectionLimits { padding: 3px 7px; }
+.limit-row, .limit-head { display: grid; grid-template-columns: minmax(0,1fr) 65px 65px; align-items: center; gap: 6px; min-height: 25px; }
+.limit-head { color: #aebbbb; font-size: 10px; }
+.limit-row span { font-size: 11px; color: #c9d1d1; }
+.limit-row select { width: 65px; padding: 2px 5px; font: 12px Consolas, monospace; }
+.skip-row { display: flex; align-items: center; justify-content: space-between; margin: 6px 0; }
+.skip-row button:disabled { opacity: .45; cursor: default; }
+.skip-row [data-control="brake"][data-enable="1"] { color: #ffb6b6; border-color: #a85b5b; }
+.alm.al-control .a-lv, .alm.al-control .a-x { color: #ffcf70; }
+#yardCanvas { touch-action: none; }
+
+/* 参考机场线调度大屏：黑色设备底图、浅蓝轨道、平面灰色操作框。 */
+:root { --bg: #080909; --panel: #0b0d0d; --line: #464c50; --line2: #303638; --txt: #eceee9; --dim: #b0b7b5; --dim2: #a3adaa; --cyan: #a1ef87; }
+#titlebar { background: #181c1e; border-bottom-color: #555d62; height: 36px; }
+.tb-app { letter-spacing: 1px; }
+#clock { color: #c6f5b5; letter-spacing: 1px; }
+#menubar { background: #252b2e; }
+button.gbtn, .screen-btn, .sel, .m-head button { background: #252b2e; border-color: #626d73; }
+button.gbtn.on, .vt.on { color: #c6f5b5; background: #17271d; border-color: #8da788; }
+#btnPlay { background: #263d28; color: #c6f5b5; }
+#viewTabs { background: #1b2022; border-bottom-color: #444b50; }
+#main { padding: 3px; gap: 3px; }
+#sideCol { gap: 3px; }
+#viewCol, .panel { border-color: #464c50; }
+.panel-h { background: #252b2e; color: #e5e9e2; border-bottom-color: #4b5458; }
+table.ltt th { background: #151b1d; color: #b9c2c1; }
+table.ltt td { border-bottom-color: #252d2e; }
+.c-id { color: #b5ec9b; }
+.c-speed { color: #d5e7ec; }
+table.ltt tbody tr.sel { background: #1b3021; box-shadow: inset 2px 0 0 #a1ef87; }
+table.ltt tbody tr:hover { background: #202927; }
+#statusbar { background: #1b2022; border-top-color: #4b5458; }
+#graphTip, .m-box { background: #101515; border-color: #7e8c88; }
+.m-head { background: #252b2e; }
+.m-h { color: #b5d2df; }
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: #101414; }
+::-webkit-scrollbar-thumb { background: #4e595b; border: 2px solid #101414; }
+
+/* 八位仿真车次号完整显示，方向另起一行避免挤占位置列。 */
+table.ltt th:nth-child(1) { width: 94px; }
+.c-id { font-size: 12px; }
+.c-id .c-dir { display: block; font-size: 10px; margin-left: 0; }
+.m-head { cursor: grab; touch-action: none; user-select: none; }
+.m-head.dragging { cursor: grabbing; }
+.m-head button { cursor: pointer; flex-shrink: 0; }
+/* 双主题：保留既有黑底；白底沿用运行图的灰蓝底和深色文字。 */
+:root { color-scheme: dark; }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #d5dfe2; --panel: #f2f6f6; --panel2: #e4ecee;
+  --line: #9bafb5; --line2: #c1cfd3; --txt: #253c45;
+  --dim: #4f676f; --dim2: #607780; --cyan: #357457;
+  --blue: #316b88; --green: #357457; --amber: #896100; --red: #bb3030;
+}
+[data-theme="light"] #titlebar,
+[data-theme="light"] #viewTabs,
+[data-theme="light"] #statusbar { background: #dbe6e8; border-color: var(--line); }
+[data-theme="light"] #menubar,
+[data-theme="light"] .panel-h,
+[data-theme="light"] .m-head { background: #d0dfe2; border-color: var(--line); }
+[data-theme="light"] .tb-app,
+[data-theme="light"] .panel-h,
+[data-theme="light"] .m-head h3,
+[data-theme="light"] .tp-head { color: var(--txt); }
+[data-theme="light"] .tb-sub,
+[data-theme="light"] #modeLabel,
+[data-theme="light"] #dateLine,
+[data-theme="light"] #statusbar,
+[data-theme="light"] .sb-right,
+[data-theme="light"] .vt-hint,
+[data-theme="light"] .limit-head,
+[data-theme="light"] .c-set,
+[data-theme="light"] .c-dir,
+[data-theme="light"] .m-tip,
+[data-theme="light"] .alm .a-t { color: var(--dim); }
+[data-theme="light"] #clock { color: #285f46; }
+[data-theme="light"] button.gbtn,
+[data-theme="light"] .screen-btn,
+[data-theme="light"] .sel,
+[data-theme="light"] .m-head button { background: #f2f6f6; color: var(--txt); border-color: #8da5ae; }
+[data-theme="light"] button.gbtn:hover,
+[data-theme="light"] .screen-btn:hover,
+[data-theme="light"] .m-head button:hover { background: #e0ecee; }
+[data-theme="light"] button.gbtn.on,
+[data-theme="light"] .vt.on,
+[data-theme="light"] #btnPlay { background: #cfe3d5; color: #285c40; border-color: #6e947b; }
+[data-theme="light"] #btnReset { color: #805d12; }
+[data-theme="light"] .vt { color: #4f676f; }
+[data-theme="light"] .vt:hover { color: #253c45; }
+[data-theme="light"] #viewCol,
+[data-theme="light"] .panel { border-color: var(--line); }
+[data-theme="light"] table.ltt th { background: #e0eaec; color: var(--dim); }
+[data-theme="light"] table.ltt td,
+[data-theme="light"] table.m-tbl td,
+[data-theme="light"] .alm,
+[data-theme="light"] .m-kv { border-color: #cbd8db; }
+[data-theme="light"] .c-id,
+[data-theme="light"] .st-run,
+[data-theme="light"] .led.ok,
+[data-theme="light"] .alm.al-sys .a-lv { color: #2d6849; }
+[data-theme="light"] .c-speed,
+[data-theme="light"] .c-pos,
+[data-theme="light"] .limit-row span,
+[data-theme="light"] .alm .a-x,
+[data-theme="light"] #statusbar b,
+[data-theme="light"] .m-kv b,
+[data-theme="light"] .tp-row b { color: var(--txt); }
+[data-theme="light"] .st-pre,
+[data-theme="light"] .st-done,
+[data-theme="light"] table.m-tbl tr.past td { color: #627982; }
+[data-theme="light"] table.ltt tbody tr.sel { background: #d3e5d9; box-shadow: inset 2px 0 0 #357457; }
+[data-theme="light"] table.ltt tbody tr:hover { background: #dfebed; }
+[data-theme="light"] .alm .a-lv { color: #526d79; }
+[data-theme="light"] .alm.al-hold .a-lv,
+[data-theme="light"] .alm.al-hold .a-x,
+[data-theme="light"] .led.alert,
+[data-theme="light"] .m-kv b.warn,
+[data-theme="light"] .tp-row b.warn { color: #bb3030; }
+[data-theme="light"] .alm.al-delay .a-lv,
+[data-theme="light"] .alm.al-delay .a-x,
+[data-theme="light"] .alm.al-control .a-lv,
+[data-theme="light"] .alm.al-control .a-x,
+[data-theme="light"] .led.warn { color: #805d12; }
+[data-theme="light"] .alm.al-single .a-lv,
+[data-theme="light"] .m-h,
+[data-theme="light"] .tp-dir.down { color: #316b88; }
+[data-theme="light"] .tp-dir.up { color: #78528e; }
+[data-theme="light"] #graphTip,
+[data-theme="light"] .m-box { background: #f2f6f6; border-color: #839da5; }
+[data-theme="light"] #modal { background: rgba(39,62,71,.24); }
+[data-theme="light"] table.m-tbl tr.now td { color: #285c40; background: #d3e5d9; }
+[data-theme="light"] table.m-tbl tr.next td { color: #314c56; }
+[data-theme="light"] .skip-row [data-control="brake"][data-enable="1"] { color: #a62d2d; border-color: #b96c6c; }
+[data-theme="light"] #toast { color: #253c45; background: #e4ecee; border-color: #839da5; box-shadow: 0 6px 20px rgba(39,62,71,.2); }
+[data-theme="light"] ::-webkit-scrollbar-track { background: #e4ecee; }
+[data-theme="light"] ::-webkit-scrollbar-thumb { background: #91a8af; border-color: #e4ecee; }
+[data-theme="light"] button:focus-visible,
+[data-theme="light"] select:focus-visible { outline-color: #316b88; }
+
+/* 下屏道岔状态沿用双列布置。道岔较多时在列表内滚动。 */
+#turnoutList {
+  position: absolute;
+  top: calc(var(--detail-top) + 41px);
+  right: 12px;
+  width: 231px;
+  max-height: 78px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #100f11;
+  padding: 3px 4px;
+  font: 12px/18px "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums;
+  scrollbar-width: thin;
+}
+#turnoutList ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 6px; list-style: none; }
+#turnoutList li { color: #a6ef88; white-space: nowrap; }
+#turnoutList li[data-status="reverse"] { color: #ecea82; }
+#turnoutList li[data-status="locked"] { color: #f0f0f0; }
+[data-theme="light"] #turnoutList { background: #e4ecee; }
+[data-theme="light"] #turnoutList li { color: #357457; }
+[data-theme="light"] #turnoutList li[data-status="reverse"] { color: #896100; }
+[data-theme="light"] #turnoutList li[data-status="locked"] { color: #253c45; }
+@media (max-width: 640px) {
+  #turnoutList { position: static; flex: 0 0 auto; align-self: flex-end; margin: 2px 12px; }
+}
+
+/* 17 号线工作台的触控布局与图面工具。紧凑模式保留原控件密度。 */
+#app { height: 100dvh; }
+.time-jump { display: inline-flex; align-items: center; gap: 5px; }
+#jumpTime { width: 130px; text-align: center; font-variant-numeric: tabular-nums; }
+.canvas-tools { display: flex; align-items: center; gap: 6px; margin-left: 8px; }
+.panel-toggle {
+  width: 100%;
+  flex: 0 0 auto;
+  cursor: pointer;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--line2);
+  font-family: inherit;
+}
+.panel-toggle::before { content: '▾'; margin-right: 5px; }
+.panel-toggle[aria-expanded="false"]::before { content: '▸'; }
+#sideCol > .panel.collapsed { flex: 0 0 auto; min-height: 0; max-height: none; }
+#limitPanel { max-height: 38vh; }
+#sectionLimits { min-height: 0; overflow: auto; }
+#yardCanvas, #graphCanvas { touch-action: none; user-select: none; }
+button, select { touch-action: manipulation; }
+
+@media (max-width: 900px) {
+  #titlebar { height: auto; flex-wrap: wrap; padding-block: 6px; row-gap: 4px; }
+  #publisherMark { order: 3; flex-basis: 100%; padding-left: 0; border-left: 0; }
+}
+body.touch-mode #titlebar { height: auto; min-height: 44px; }
+body.touch-mode #menubar { padding: 8px; }
+body.touch-mode .tools { gap: 8px; }
+body.touch-mode :is(button, select, input) {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 15px;
+  line-height: 1.25;
+  padding: 8px 12px;
+}
+body.touch-mode #viewTabs { height: auto; min-height: 54px; flex-wrap: wrap; gap: 6px; padding: 5px; }
+body.touch-mode #sideCol { width: 350px; }
+body.touch-mode #sideCol :where(.panel-h, .ph-count, .limit-row span, .limit-head, table.ltt, .alm) { font-size: 14px; }
+body.touch-mode #sideCol .panel-h { min-height: 38px; }
+body.touch-mode #limitPanel { max-height: 30vh; }
+body.touch-mode :is(.limit-row, .limit-head) { grid-template-columns: minmax(0,1fr) 72px 72px; }
+body.touch-mode .limit-row { min-height: 48px; }
+body.touch-mode .limit-row select { width: 72px; font-size: 16px; padding: 6px; }
+body.touch-mode table.ltt td { height: 48px; padding: 8px; }
+body.touch-mode #trainPanel { min-height: 180px; flex: 1.3; }
+body.touch-mode #statusbar { min-height: 32px; }
+body.touch-mode .scroll, body.touch-mode .m-box { overscroll-behavior: contain; }
+body.touch-mode .m-box { width: min(1040px,96vw); max-height: 92dvh; }
+body.touch-mode .skip-row { min-height: 48px; }
+@media (max-width: 1100px) {
+  body.touch-mode #sideCol { width: 300px; }
+  #currentTimetable { display: none; }
+}
+@media (max-width: 900px) {
+  body.touch-mode { overflow: auto; }
+  body.touch-mode #app { height: auto; min-height: 100dvh; }
+  body.touch-mode #main { flex-direction: column; }
+  body.touch-mode #viewCol { height: 65dvh; min-height: 560px; flex: none; }
+  body.touch-mode #sideCol { width: 100%; height: 700px; }
+  body.touch-mode #limitPanel { max-height: 250px; }
+  body.touch-mode #titlebar { flex-wrap: wrap; gap: 6px; padding: 8px; }
+  body.touch-mode #turnoutList { position: static; flex: 0 0 auto; align-self: flex-end; margin: 2px 12px; }
+}
+@media (max-width: 640px) {
+  #viewTabs { height: auto; flex-wrap: wrap; padding: 4px 5px; }
+  .canvas-tools { margin-left: 0; }
+  .tools .tsep { display: none; }
+}
+
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- 标题栏 -->
+  <header id="titlebar">
+    <div class="tb-left">
+      <span class="tb-app">上海市域铁路 机场联络线</span>
+      <span class="tb-sep">|</span>
+      <span class="tb-sub">行车调度终端 · 仿真</span>
+    </div>
+    <span id="publisherMark">微信公众号：Guillaume的工作间</span>
+    <div class="tb-mid">
+      <span class="led ok" id="ledStatus"><i></i><b>CTC 推演</b></span>
+      <span id="modeLabel">运行图推演</span>
+    </div>
+    <div class="tb-right">
+      <span id="clock">07:30:00</span>
+      <span id="dateLine">方案日 2026-10-08</span>
+    </div>
+  </header>
+
+  <!-- 微信公众号：Guillaume的工作间 -->
+  <!-- 工具栏 -->
+  <div id="menubar">
+    <div class="tools">
+      <button id="btnPlay" class="gbtn">▶ 播放</button>
+      <span class="tsep"></span>
+      <span class="lb">倍速</span>
+      <button class="spd gbtn on" data-spd="1">1×</button>
+      <button class="spd gbtn" data-spd="15">15×</button>
+      <button class="spd gbtn" data-spd="60">60×</button>
+      <span class="tsep"></span>
+      <button id="btnReset" class="gbtn">↺ 复位</button>
+      <button id="btnTouch" class="gbtn" aria-pressed="true">触控模式</button>
+      <span class="tsep"></span>
+      <div class="time-jump">
+        <label class="lb" for="jumpTime">时刻跳转</label>
+        <input id="jumpTime" class="sel" type="text" placeholder="HH:MM:SS" title="时:分 或 时:分:秒" maxlength="8" list="jumpOptions" autocomplete="off" spellcheck="false">
+        <datalist id="jumpOptions">
+          <option value="05:45:00" label="首班"></option>
+          <option value="07:15:00" label="早高峰"></option>
+          <option value="12:00:00" label="午间"></option>
+          <option value="17:45:00" label="晚高峰"></option>
+          <option value="22:30:00" label="末班前"></option>
+        </datalist>
+        <button id="btnJump" class="gbtn">跳转</button>
+      </div>
+      <span class="lb" id="currentTimetable">本地运行图 · 图定 15 分钟</span>
+      <select id="themeSelect" class="sel" aria-label="界面主题" title="切换黑底 / 白底主题"><option value="dark">黑底</option><option value="light">白底</option></select>
+      <button id="btnFullscreen" class="screen-btn" aria-label="全屏显示">全屏</button>
+    </div>
+  </div>
+
+  <!-- 微信公众号：Guillaume的工作间 -->
+  <!-- 主体 -->
+  <div id="main">
+    <div id="viewCol">
+      <div id="viewTabs">
+        <button class="vt on" data-v="yard">站场监视 · 配线</button>
+        <button class="vt" data-v="graph">列车运行图</button>
+        <div class="canvas-tools" role="group" aria-label="图面缩放">
+          <button id="btnZoomOut" class="gbtn" aria-label="缩小图面">−</button>
+          <button id="btnZoomIn" class="gbtn" aria-label="放大图面">＋</button>
+          <button id="btnViewReset" class="gbtn">图面复位</button>
+        </div>
+        <span class="vt-hint" id="viewHint">滚轮缩放 · 拖拽平移 · 双击复位 · 点击车次/车站</span>
+      </div>
+      <canvas id="yardCanvas"></canvas>
+      <canvas id="graphCanvas" class="hidden"></canvas>
+      <div id="turnoutList" role="region" aria-label="本站道岔状态" tabindex="0" hidden><ul></ul></div>
+    </div>
+    <div id="sideCol">
+      <section class="panel" id="limitPanel">
+        <button type="button" class="panel-h panel-toggle" data-panel-toggle="limitPanel" aria-expanded="true" aria-controls="sectionLimits"><span>区间限速</span><span class="ph-count">km/h</span></button>
+        <div id="sectionLimits"></div>
+      </section>
+      <section class="panel" id="trainPanel">
+        <button type="button" class="panel-h panel-toggle" data-panel-toggle="trainPanel" aria-expanded="true" aria-controls="trainBody">
+          <span>在途列车</span>
+          <span class="ph-count" id="trainCount"></span>
+        </button>
+        <div class="panel-b scroll" id="trainBody">
+          <table class="ltt" hidden>
+            <thead><tr><th>车次</th><th>车底</th><th>作业</th><th>km/h</th><th>位置</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div class="empty-state">当前无在途列车</div>
+        </div>
+      </section>
+      <section class="panel" id="alarmPanel">
+        <button type="button" class="panel-h panel-toggle" data-panel-toggle="alarmPanel" aria-expanded="true" aria-controls="alarmBody">
+          <span>调度事件</span>
+          <span class="ph-count" id="alarmCount"></span>
+        </button>
+        <div class="panel-b scroll" id="alarmBody"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 微信公众号：Guillaume的工作间 -->
+  <!-- 状态栏 -->
+  <footer id="statusbar">
+    <span>本地运行图 · 离线仿真 · v39.16</span>
+    <span>在线列车：<b id="sbOnline">0</b></span>
+    <span>已终到：<b id="sbDone">0</b> 趟</span>
+    <span>待避：<b id="sbHold">0</b></span>
+    <span class="sb-right">7 站 · 本地配线 · 速度/信号/区段为模拟</span>
+  </footer>
+</div>
+
+<div id="graphTip"></div>
+<div id="toast"></div>
+
+<div id="modal">
+  <div class="m-box">
+    <div class="m-head">
+      <h3 id="modalTitle">—</h3>
+      <button id="btnModalClose">✕ 关闭</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+/* 微信公众号：Guillaume的工作间 */
+/* ============================================================
+ * 市域机场线 OCC 调度仿真系统 · 数据层
+ * 阶段口径：2026-10 现状（7 站 · 15 min 间隔 · 无快车）
+ * 时刻表与《市域机场线_现状运行图.pyetgr》逐字段一致（见 _tools/verify_data.py）
+ * ============================================================ */
+'use strict';
+
+const CFG = {
+  DAY_START: 5 * 3600 + 30 * 60,      // 05:30 系统开台
+  DAY_END: 23 * 3600 + 0,             // 23:00 运营结束
+  FIRST_DOWN: 5 * 3600 + 45 * 60,     // 虹桥首班 05:45 发
+  FIRST_UP: 6 * 3600 + 0,             // 浦东首班 06:00 发
+  HEADWAY: 15 * 60,                   // 行车间隔 15 min
+  N_EACH: 66,                         // 每方向 66 趟（全日 132 趟）
+  TURN_PV: 6 * 60,                    // 浦东端折返 6 min（用户给定 5 min；时刻表推得 06:24 到 → N069 06:30 发）
+  TURN_HQ: 20 * 60,                   // 虹桥端折返 20 min（N069 07:10 到 → S008 07:30 发）
+  N_SETS: 7,                          // 运用车底 7 组（一圈 105 min = 7×15）
+  SECTION_FROM: 5,                    // 度假区—浦东 两线交替运用区段：度假区(idx5) → 浦东(idx6)
+};
+
+// 下列均为动力学/显示假设，不是实际车辆、轨道电路或联锁配置。
+const MODEL = Object.freeze({
+  MAX_SPEED: 160 / 3.6, ACCEL: .8, BRAKE: .85,
+  TURNOUT_SPEED: 45 / 3.6, TURNOUT_ZONE: 300,
+  // 虹桥南端中间渡线：按现有咽喉投影把图内232—268换算为站中心外约249—262m，非实测里程。
+  HQ_TURNOUT_START: 200 + (232 - 100) / 2.7, HQ_TURNOUT_END: 200 + (268 - 100) / 2.7,
+  DJQ_TURNOUT_START: 200 + (109 - 100) / .57, DJQ_TURNOUT_END: 200 + (145 - 100) / .57,             // 东侧渡线按现有站场投影换算；与yard.js的109—145坐标一致。
+  PLATFORM_SPEED: 80 / 3.6, PLATFORM_LENGTH: 200, ARRIVAL_LENGTH: 400,
+  RECOVERY_DWELL: 45, SKIP_APPROACH: 1.6,
+  RECOVERY_TURN_HQ: 5*60, BLOCK_RELEASE: 60, SIGNAL_STOP_OFFSET: 320,
+  MIN_HEADWAY: 180, BLOCK_STOP_MARGIN: 20, EMERGENCY_BRAKE: 1.2,
+  TRAIN_LENGTH: 200.5, BLOCK_LENGTH: 500, STATION_ZONE: 300,
+  ROUTE_PREPARE: 60, ROUTE_APPROACH: 2.4, DOOR_CONFIRM: 3,
+});
+
+// 按站间顺序设置默认限速；上下行分别复制，后续调整互不影响。
+const DEFAULT_SECTION_LIMITS = Object.freeze([120,160,160,160,160,160]);
+
+const STATIONS = [
+  { name: '虹桥2号航站楼', short: '虹桥2号航站楼', km: 0.000, tracks: 2, layout: '市域场四股贯通＋外侧绕行 · 本模型使用中间两股', note: '完整站台与咽喉按本地配线图显示；运营股道分配未核实', tb: 'hq' },
+  { name: '中春路', short: '中春路', km: 5.200, tracks: 2, layout: '地面二层侧式 · 2线 · 无配线', note: '换乘 9 号线' },
+  { name: '景洪路', short: '景洪路', km: 19.890, tracks: 4, layout: '地下四层侧式 + 越行 · 4线', note: '支持快车越行（现状未启用）· 换乘 15 号线' },
+  { name: '三林南', short: '三林南', km: 24.880, tracks: 4, layout: '地下双岛式 · 4线', note: '南站支线预留接入（未实施）· 换乘 19 号线（在建）' },
+  { name: '康桥东', short: '康桥东', km: 37.400, tracks: 4, layout: '地下二层侧式 + 越行 · 4线', note: '支持快车越行（现状未启用）· 换乘 21 号线（在建）' },
+  { name: '上海国际旅游度假区', short: '上海国际旅游度假区', km: 43.630, tracks: 2, layout: '地下二层侧式 · 2线 · 东侧渡线', note: '单线往返区段起点 · 东侧渡线完成往返换侧', single: true },
+  { name: '浦东1号2号航站楼', short: '浦东1号2号航站楼', km: 58.652, tracks: 4, layout: '地下二层岛式 + 越行 · 4线 · 无折返配线', note: '折返利用站台原地换端 · 换乘 2 号线 / 磁浮线', tb: 'pv' },
+];
+
+/* 到/发站时刻偏移（秒，相对本车始发时刻；末站 arr 即终到） */
+const DOWN_PAT = [[0, 0], [240, 300], [780, 840], [1020, 1080], [1500, 1560], [1860, 1920], [2340, 2340]];
+const UP_PAT = [[0, 0], [480, 540], [780, 840], [1260, 1320], [1500, 1560], [2040, 2100], [2400, 2400]];
+
+/* ---------- 构建全日车次 ---------- */
+function buildServices() {
+  const list = [];
+  const mk = (id, dir, k, pat) => {
+    const dep = (dir === 'down' ? CFG.FIRST_DOWN : CFG.FIRST_UP) + k * CFG.HEADWAY;
+    // 按【运行方向顺序】组织车站：下行=虹桥→浦东(0..6)，上行=浦东→虹桥(6..0)
+    const order = dir === 'down' ? [0, 1, 2, 3, 4, 5, 6] : [6, 5, 4, 3, 2, 1, 0];
+    const ev = order.map((si, j) => ({
+      si,
+      arr: dep + pat[j][0],
+      dep: dep + pat[j][1],
+    }));
+    return {
+      id, dir, k,
+      depAbs: dep,
+      ev,                       // 站序为运行方向顺序
+      pat,
+      endAbs: dep + pat[6][1],
+      set: 0, setSeq: 0,
+    };
+  };
+  for (let k = 0; k < CFG.N_EACH; k++) list.push(mk(`S${String(k + 1).padStart(3, '0')}`, 'down', k, DOWN_PAT));
+  for (let k = 0; k < CFG.N_EACH; k++) list.push(mk(`N${String(67 + k).padStart(3, '0')}`, 'up', k, UP_PAT));
+
+  const byId = {}; list.forEach(t => byId[t.id] = t);
+  // 车底：下行 i → 上行 (68+i) → 下行 (i+7)；set = ((i-1)%7)+1（7 组，一圈 105′）
+  const mod7 = n => ((n % 7) + 7) % 7;
+  for (let i = 1; i <= 66; i++) byId[`S${String(i).padStart(3, '0')}`].set = mod7(i - 1) + 1;
+  for (let k = 67; k <= 132; k++) byId[`N${String(k).padStart(3, '0')}`].set = mod7(k - 62) + 1;
+  // setSeq：同车底内按时间排序
+  const bySet = {};
+  list.forEach(t => { if (t.set) (bySet[t.set] = bySet[t.set] || []).push(t); });
+  Object.values(bySet).forEach(arr => {
+    arr.sort((a, b) => a.depAbs - b.depAbs);
+    arr.forEach((t, idx) => t.setSeq = idx);
+  });
+  // 前夜停放浦东（06:00 / 06:15 两班上行，为 C6/C7 首班）——仅用于显示标注
+  // ⛔ N069（06:30 发）不是前夜停放车：它就是 S001 到浦东后的返程（同为 C1，05:45 发、06:24 到）
+  ['N067', 'N068'].forEach(id => { byId[id].overnight = true; });
+
+  list.sort((a, b) => a.depAbs - b.depAbs);
+  return { list, byId };
+}
+
+/* 下行车次序号（1..66） */
+function downSeq(id) { return id[0] === 'S' ? parseInt(id.slice(1), 10) : 0; }
+/* 上行车次序号（67..132） */
+function upSeq(id) { return id[0] === 'N' ? parseInt(id.slice(1), 10) : 0; }
+/* 浦东折返从 S_i 接续至 N(68+i)。下行接续查询另供既有虹桥接车约束使用。 */
+function upOfDownSeq(i) { return i >= 1 && i <= 64 ? `N${String(68 + i).padStart(3, '0')}` : null; }
+function downOfUpSeq(k) { return k >= 69 && k <= 127 ? `S${String(k - 61).padStart(3, '0')}` : null; }
+/* 度假区—浦东交替使用两股，浦东原地换端，去程与对应返程共用一股。 */
+function sideOfDown(i) { return i % 2 === 1 ? 1 : 2; }
+function sideOfUp(k) {
+  // 浦东端无渡线 ⇒ 去程与返程走同一条线、停同一条股道（浦东折返仅 6′，站上同时最多 1 列车，无股道压力）
+  // 正常交路的上行是 S_i 的返程 ⇒ k = 68+i ≥ 69；k = 67/68 为前夜停放的两班（无去程前序）
+  if (k >= 69) return sideOfDown(k - 68);
+  // N067（06:00 发）走下侧线、N068（06:15 发）走上侧线：既分占两条股道，又避开各自时段内
+  // 相向而来的下行车（N068 若走下侧线，会与 06:16 进入区段的 S001 顶头）
+  return k === 67 ? 1 : 2;
+}
+
+/* ---------- 工具 ---------- */
+function fmtHM(t) { if(!Number.isFinite(t)) return '—'; t = ((t % 86400) + 86400) % 86400; const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60); return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; }
+function fmtHMS(t) { if(!Number.isFinite(t)) return '—'; t = ((t % 86400) + 86400) % 86400; const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = Math.floor(t % 60); return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`; }
+function fmtOff(sec) { if(!Number.isFinite(sec)) return '—'; sec = Math.max(0, Math.round(sec)); const m = Math.floor(sec / 60), s = sec % 60; return `${m}:${String(s).padStart(2, '0')}`; }
+function fmtDelay(sec) { if (Math.abs(sec) < 30) return '正点'; const sign = sec > 0 ? '+' : '−'; sec = Math.abs(sec); const m = Math.floor(sec / 60), s = Math.round(sec % 60); return s ? `${sign}${m}′${String(s).padStart(2, '0')}″` : `${sign}${m}′`; }
+
+// 用户确认的仿真显示编号：SM + 三位车底号 + 三位交路趟序（从001起）。
+// 保留S/N内部键，避免改动车底接续、指令和重放索引；此规则不是现场编码规范。
+function displayServiceCode(svc) {
+  return svc ? 'SM'+String(svc.set).padStart(3,'0')+String(svc.setSeq+1).padStart(3,'0') : '—';
+}
+function displayServiceText(text,byId) {
+  return String(text).replace(/\b[SN]\d{3}\b/g,id=>byId[id]?displayServiceCode(byId[id]):id);
+}
+
+</script>
+<script>
+/* 微信公众号：Guillaume的工作间 */
+/* ============================================================
+ * 市域机场线 OCC 调度仿真系统 · 仿真引擎
+ *  - 确定性重放：给定仿真时刻 t 与指令集，状态可完整重算（支持任意跳转/回放）
+ *  - 延误沿车底交路顺延；单线区段约束（度假区—浦东）触发待避
+ * ============================================================ */
+'use strict';
+
+const MOTION_CACHE = new Map();
+function turnoutKmRange(si,sign=1) {
+  const km=STATIONS[si].km;
+  // 虹桥只限制实际经过的南端中间渡线；按行进方向保留200.5m车尾出清距离。
+  if(si===0) return [km+(MODEL.HQ_TURNOUT_START-(sign<0?MODEL.TRAIN_LENGTH:0))/1000,
+    km+(MODEL.HQ_TURNOUT_END+(sign>0?MODEL.TRAIN_LENGTH:0))/1000];
+  // 度假区只保护浦东侧跨线渡线，并保留车尾出岔距离；西侧直股不套用45。
+  return si===5?[km+(MODEL.DJQ_TURNOUT_START-(sign<0?MODEL.TRAIN_LENGTH:0))/1000,km+(MODEL.DJQ_TURNOUT_END+(sign>0?MODEL.TRAIN_LENGTH:0))/1000]:[km-MODEL.TURNOUT_ZONE/1000,km+MODEL.TURNOUT_ZONE/1000];
+}
+function platformKmRange(si,sign) {
+  const km=STATIONS[si].km,half=MODEL.PLATFORM_LENGTH/2000;
+  // 贴站台80限制覆盖实际200m站台，直至车尾离开。
+  return sign>0?[km-half,km+half+MODEL.TRAIN_LENGTH/1000]:[km-half-MODEL.TRAIN_LENGTH/1000,km+half];
+}
+function trackingClearBlocks() {
+  return Math.ceil((MODEL.MAX_SPEED**2/(2*MODEL.BRAKE)+MODEL.TRAIN_LENGTH+MODEL.BLOCK_STOP_MARGIN)/MODEL.BLOCK_LENGTH)+1;
+}
+/* 以空间步长做牵引/制动包络，保持区间限速与加减速度。
+ * 运行时分富余留到车站待点，不同比压低速度；不可行的配置显式标记。
+ */
+function motionProfile(fromSi,toSi,duration,speedLimits=160,route={turnouts:[],platforms:[0,1,3,5,6]},initial={distance:0,speed:0},stopAt=null) {
+  const caps=Array.isArray(speedLimits)?speedLimits:Array(6).fill(speedLimits);
+  const low=Math.min(fromSi,toSi),high=Math.max(fromSi,toSi),used=caps.slice(low,high);
+  const turnouts=route.turnouts.filter(si=>si>=low && si<=high),platforms=route.platforms.filter(si=>si>=low && si<=high);
+  const key=`${fromSi}/${toSi}/${used.join(',')}/T${turnouts.join(',')}/P${platforms.join(',')}/S${initial.distance}/${initial.speed}/E${stopAt}`;
+  if(MOTION_CACHE.has(key)) {
+    const p=MOTION_CACHE.get(key);return {...p,feasible:!p.closed && duration>=p.minimum-.001,scheduledDuration:duration};
+  }
+  const sign=toSi>fromSi?1:-1,distance=stopAt??Math.abs(STATIONS[toSi].km-STATIONS[fromSi].km)*1000;
+  const turnoutRanges=turnouts.map(si=>turnoutKmRange(si,sign));
+  const platformRanges=platforms.map(si=>platformKmRange(si,sign));
+  const count=Math.ceil(distance/20),step=20,grid=new Set(Array.from({length:count+1},(_,i)=>Math.min(distance,i*step)));
+  grid.add(initial.distance);
+  for(let si=low;si<=high;si++) {
+    const d=sign*(STATIONS[si].km-STATIONS[fromSi].km)*1000;
+    const range=turnoutKmRange(si,sign).map(km=>sign*(km-STATIONS[fromSi].km)*1000);
+    const platformRange=platformKmRange(si,sign).map(km=>sign*(km-STATIONS[fromSi].km)*1000);
+    for(const x of [d,d-MODEL.ARRIVAL_LENGTH/2,d+MODEL.ARRIVAL_LENGTH/2,d-MODEL.STATION_ZONE,d+MODEL.STATION_ZONE,...range,...platformRange]) if(x>0 && x<distance) grid.add(x);
+  }
+  const positions=Array.from(grid).filter(x=>x>=initial.distance).sort((a,b)=>a-b).filter((x,i,all)=>i===0 || x-all[i-1]>1e-6);
+  positions[positions.length-1]=distance;
+  const startKm=STATIONS[fromSi].km+sign*initial.distance/1000;
+  const endKm=STATIONS[fromSi].km+sign*distance/1000;
+  const closed=used.some((cap,i)=>cap===0 && STATIONS[low+i+1].km>Math.min(startKm,endKm)+1e-9 && STATIONS[low+i].km<Math.max(startKm,endKm)-1e-9);
+  if(closed) {
+    const speed=initial.speed/3.6,stopDistance=Math.min(distance,initial.distance+speed**2/(2*MODEL.BRAKE));
+    const p={distance,step,positions,v:positions.map(()=>0),times:[0,Infinity],initial,stopDistance,closed:true,feasible:false,minimum:Infinity,duration:Infinity,scheduledDuration:duration};
+    MOTION_CACHE.set(key,p);return p;
+  }
+  const v=positions.map(d=>{
+    const km=STATIONS[fromSi].km+sign*d/1000;
+    let limit=160;
+    for(let si=low;si<high;si++) if(km>=STATIONS[si].km-1e-9 && km<=STATIONS[si+1].km+1e-9) limit=Math.min(limit,caps[si]);
+    const turnout=turnoutRanges.some(([a,b])=>km>=a-1e-10 && km<=b+1e-10);
+    const platform=platformRanges.some(([a,b])=>km>=a-1e-10 && km<=b+1e-10);
+    return Math.min(MODEL.MAX_SPEED,limit/3.6,turnout?MODEL.TURNOUT_SPEED:Infinity,platform?MODEL.PLATFORM_SPEED:Infinity);
+  });
+  if(initial.distance===0 && initial.speed===0) {
+    v[0]=0;
+    for(let i=1;i<v.length;i++) v[i]=Math.min(v[i],Math.sqrt(v[i-1]**2+2*MODEL.ACCEL*(positions[i]-positions[i-1])));
+    v[v.length-1]=0;
+    for(let i=v.length-2;i>=0;i--) v[i]=Math.min(v[i],Math.sqrt(v[i+1]**2+2*MODEL.BRAKE*(positions[i+1]-positions[i])));
+  } else {
+    // 先求剩余线路的制动目标，再从真实速度延续；降限速时减速，不瞬间改速度。
+    v[v.length-1]=0;
+    for(let i=v.length-2;i>=0;i--) v[i]=Math.min(v[i],Math.sqrt(v[i+1]**2+2*MODEL.BRAKE*(positions[i+1]-positions[i])));
+    v[0]=initial.speed/3.6;
+    for(let i=1;i<v.length;i++) {
+      const dx=positions[i]-positions[i-1],minimum=Math.sqrt(Math.max(0,v[i-1]**2-2*MODEL.BRAKE*dx));
+      v[i]=Math.max(minimum,Math.min(v[i],Math.sqrt(v[i-1]**2+2*MODEL.ACCEL*dx)));
+    }
+  }
+  const times=[0];
+  for(let i=1;i<v.length;i++) times.push(times[i-1]+2*(positions[i]-positions[i-1])/(v[i]+v[i-1]));
+  const minimum=times[times.length-1];
+  const p={distance,step,positions,v,times,feasible:duration>=minimum-.001,minimum,duration:minimum,scheduledDuration:duration};
+  if(MOTION_CACHE.size>256) MOTION_CACHE.clear();MOTION_CACHE.set(key,p);return p;
+}
+
+function motionAt(profile,elapsed) {
+  if(profile.pieces) {
+    let piece=profile.pieces[0];
+    for(const p of profile.pieces) if(p.at<=elapsed) piece=p;
+    const motion=motionAt(piece.profile,elapsed-piece.at);
+    if(elapsed>=piece.at+piece.profile.duration && piece!==profile.pieces[profile.pieces.length-1]) {motion.action='信号停车';motion.signalWait=piece.wait;}
+    return motion;
+  }
+  if(profile.closed) {
+    const initial=profile.initial||{distance:0,speed:0},v=initial.speed/3.6,brake=profile.brake||MODEL.BRAKE,dt=Math.max(0,Math.min(elapsed,v/brake));
+    const speed=Math.max(0,v-brake*dt)*3.6;
+    return {distance:Math.min(profile.stopDistance??initial.distance,initial.distance+v*dt-.5*brake*dt**2),speed,action:profile.emergency?(speed>.001?'紧急制动':'紧急停车'):(speed>.001?'限速制动':'限速停车'),feasible:false};
+  }
+  const {times,v,positions,distance}=profile;
+  if(elapsed<=0) return {distance:positions[0],speed:v[0]*3.6,action:v[0]>0?'巡航':'起步',feasible:profile.feasible};
+  if(elapsed>=profile.duration-1e-8) return {distance,speed:0,action:'停车',feasible:profile.feasible};
+  let lo=0,hi=times.length-1;
+  while(hi-lo>1) {const mid=(hi+lo)>>1;if(times[mid]<=elapsed) lo=mid;else hi=mid;}
+  const dt=elapsed-times[lo],acc=(v[hi]-v[lo])/(times[hi]-times[lo]);
+  return {distance:Math.min(distance,positions[lo]+v[lo]*dt+.5*acc*dt**2),speed:Math.max(0,v[lo]+acc*dt)*3.6,
+    action:acc>.001?'加速':acc<-.001?'制动':v[lo]<=MODEL.TURNOUT_SPEED+.01?'限速':'巡航',feasible:profile.feasible};
+}
+
+function motionTimeAtDistance(profile,distance) {
+  if(profile.pieces) {
+    for(const piece of profile.pieces) if(distance<=piece.profile.distance+1e-7) return piece.at+motionTimeAtDistance(piece.profile,distance);
+    return Infinity;
+  }
+  if(profile.closed) {
+    const initial=profile.initial||{distance:0,speed:0},v=initial.speed/3.6,d=distance-initial.distance,brake=profile.brake||MODEL.BRAKE;
+    if(d<0) return 0;
+    if(distance>profile.stopDistance+1e-7 || v===0) return Infinity;
+    return (v-Math.sqrt(Math.max(0,v*v-2*brake*d)))/brake;
+  }
+  const {positions,v,times}=profile;
+  if(distance<=positions[0]) return 0;
+  if(distance>=profile.distance) return profile.duration;
+  let lo=0,hi=positions.length-1;
+  while(hi-lo>1) {const mid=(lo+hi)>>1;if(positions[mid]<=distance) lo=mid;else hi=mid;}
+  const dx=distance-positions[lo],acc=(v[hi]**2-v[lo]**2)/(2*(positions[hi]-positions[lo]));
+  const target=Math.sqrt(Math.max(0,v[lo]**2+2*acc*dx));
+  return times[lo]+(dx===0?0:2*dx/(v[lo]+target));
+}
+
+function motionWithSignalWait(from,to,duration,caps,route,initial,start,waits) {
+  // 上游尚未放行时起步为 Infinity；不要用 Infinity-Infinity 拼接等待时间。
+  if(!Number.isFinite(start)) return motionProfile(from,to,duration,caps,route,initial);
+  let position=initial,offset=0;const pieces=[];
+  for(const wait of waits) {
+    if(wait.distance<position.distance-1e-6) continue;
+    const p=motionProfile(from,to,duration,caps,route,position,wait.distance);
+    pieces.push({at:offset,profile:p,wait});offset=Math.max(offset+p.duration,wait.until-start);
+    position={distance:wait.distance,speed:0};
+  }
+  const last=motionProfile(from,to,duration,caps,route,position);
+  pieces.push({at:offset,profile:last});
+  return {pieces,distance:last.distance,duration:offset+last.duration,minimum:offset+last.duration,feasible:false};
+}
+
+// 同向180秒追踪、闭塞区段防护与站台股道预约；使用实际运行和车尾出清时刻。
+function enforceOccupancy(states,services,dispatch,frontier) {
+  const resources=new Map();let changed=false;
+  dispatch.trackTimes={};dispatch.crossingTimes={};
+  const clearBlocks=trackingClearBlocks(),arrivalHalf=MODEL.ARRIVAL_LENGTH/2;
+  const add=task=>{if(!Number.isFinite(task.from)) return;(resources.get(task.key)||resources.set(task.key,[]).get(task.key)).push(task);};
+  const update=(map,id,j,value,cause)=>{
+    const row=map[id]||(map[id]={}),old=row[j]??-Infinity;
+    if(value>old+.001) {row[j]=value;dispatch.causes[`${id}/${j}`]=cause;changed=true;}
+  };
+  const nextById={};const lastBySet={};
+  for(const svc of services) {if(lastBySet[svc.set]) nextById[lastBySet[svc.set].id]=svc.id;lastBySet[svc.set]=svc;}
+  const point=(st,j,d)=>{
+    const leg=st.legs[j];return leg.start+motionTimeAtDistance(leg.profile,d);
+  };
+  for(const svc of services) {
+    const st=states[svc.id],seed=st.planSeed,yards=[],trackTimes={},crossings=[];
+    if(dispatch.rankTimes[svc.id]===undefined) {
+      // 已获准越行的车次要在整个后续走廊保持先行顺序，避免下游又按侧线车的位置反排。
+      const through=seed?.seg?.kind==='run' && seed.skipStops.some(si=>{
+        const j=seed.events.findIndex(e=>e.si===si);
+        return j>0 && seed.events[j].arr>=frontier && seed.yardTimes[j].lockFrom<=frontier;
+      });
+      dispatch.rankTimes[svc.id]=seed?.phase==='run'?(through?-2e9:-1e9)-(svc.dir==='down'?1:-1)*seed.seg.km:svc.depAbs;
+    }
+    const corridorRank=dispatch.rankTimes[svc.id];
+    for(let j=0;j<6;j++) {
+      const a=st.events[j],b=st.events[j+1],si=Math.min(a.si,b.si),lane=si===5?serviceLane(svc,6):svc.dir==='down'?1:2;
+      const base={id:svc.id,owner:svc.set,j,dir:svc.dir,priority:svc.ev[j].dep,rank:corridorRank};
+      add({...base,key:`B/${si}/${lane}`,kind:'opposing',from:a.dep,to:b.arr+MODEL.BLOCK_RELEASE});
+      add({...base,key:`H/${si}/${lane}/${svc.dir}`,kind:'headway',from:a.dep,to:a.dep+MODEL.MIN_HEADWAY});
+      const sign=svc.dir==='down'?1:-1,leg=st.legs[j];
+      const track=RAIL_BLOCKS.filter(block=>block.si===si && block.lane===lane).sort((a,b)=>sign*(a.from-b.from));
+      for(let k=0;k<track.length;k++) {
+        const block=track[k],protectedStart=track[Math.max(0,k-clearBlocks+1)],entryKm=sign>0?protectedStart.from:protectedStart.to,exitKm=sign>0?block.to:block.from;
+        const originKm=STATIONS[a.si].km-sign*leg.d0/1000;
+        const throughStart=a.skipped && Number.isFinite(a.dep) && j>0 && a.signalHoldUntil===undefined?Math.max(point(st,j-1,Math.max(0,st.legs[j-1].d1-MODEL.ROUTE_APPROACH*1000)),dispatch.arrivals[svc.id]?.[j]??-Infinity):a.dep-MODEL.DOOR_CONFIRM;
+        let from=k<clearBlocks?throughStart:point(st,j,sign*(entryKm-originKm)*1000);
+        const prior=seed?.trackTimes?.[block.id];
+        if(prior && prior.from<=frontier && prior.to>frontier) from=prior.from;
+        // 解除扣车产生的申请即使恰好落在命令时刻，也不属于此前已取得的锁闭。
+        else if(seed && from<=frontier && (!prior || prior.from>frontier)) from=frontier+.01;
+        let to=point(st,j,sign*(exitKm-originKm)*1000+MODEL.TRAIN_LENGTH)+.05;
+        if(prior && prior.to<=frontier) {from=prior.from;to=prior.to;}
+        trackTimes[block.id]={from,to};
+        add({...base,key:`R/${block.id}`,kind:'track',from,to,stopKm:entryKm-sign*MODEL.BLOCK_STOP_MARGIN/1000,blockId:block.id,departureGuard:k<clearBlocks});
+      }
+    }
+    for(let j=0;j<7;j++) {
+      const e=st.events[j],si=e.si,lane=serviceLane(svc,si),bypass=e.skipped && [2,4].includes(si);
+      let from=j===0?st.originEntry:point(st,j-1,Math.max(0,st.legs[j-1].d1-arrivalHalf));
+      let to;
+      if(j<6) to=point(st,j,Math.min(st.legs[j].profile.distance,st.legs[j].d0+arrivalHalf+MODEL.TRAIN_LENGTH));
+      else {
+        const next=nextById[svc.id] && states[nextById[svc.id]];
+        to=next?point(next,0,arrivalHalf+MODEL.TRAIN_LENGTH):si===0?e.arr+90:Infinity;
+      }
+      to+=.05; // 一个显示周期的车尾边界出清余量，避免在恰好触边时同时占用。
+      const prior=seed && seed.yardTimes && seed.yardTimes[j];
+      if(prior && prior.from<=frontier) from=prior.from;
+      if(prior && prior.to<=frontier) to=prior.to;
+      const approach=j>0?point(st,j-1,Math.max(0,st.legs[j-1].d1-MODEL.ROUTE_APPROACH*1000)):from;
+      let lockFrom=j>0?Math.max(approach,dispatch.arrivals[svc.id]?.[j]??-Infinity):from;
+      if(prior && prior.lockFrom<=frontier && prior.to>frontier) lockFrom=prior.lockFrom;
+      yards[j]={from,to,lockFrom};
+      // 后续接续车次的起点已包含在前序终点占用中。
+      if(j===0 && svc.setSeq>0) continue;
+      add({key:`${bypass?'M':'P'}/${si}/${lane}`,id:svc.id,owner:svc.set,j,kind:j===0?'origin':'yard',from:lockFrom,to,approach:lockFrom,priority:j===0?svc.depAbs-600:svc.ev[j].arr,rank:corridorRank});
+    }
+    // 虹桥南咽喉、度假区东咽喉：跨线同时锁两股，直行只锁本股。
+    for(let j=0;j<7;j++) {
+      const si=st.events[j].si;if(si!==0 && si!==5) continue;
+      const entry=svc.dir==='up',legIndex=entry?j-1:j;
+      if(legIndex<0 || legIndex>=6) continue;
+      const crossing=motionRoute(svc,st.skipStops||[]).turnouts.includes(si);
+      const lane=si===0?(svc.dir==='down'?1:2):serviceLane(svc,6),lo=si===0?MODEL.HQ_TURNOUT_START:MODEL.DJQ_TURNOUT_START,hi=si===0?MODEL.HQ_TURNOUT_END:MODEL.DJQ_TURNOUT_END;
+      let from=entry || st.events[j].skipped && Number.isFinite(st.events[j].dep) && st.events[j].signalHoldUntil===undefined?yards[j].lockFrom:st.events[j].dep-MODEL.DOOR_CONFIRM;
+      let to;
+      if(entry) {
+        const extra=MODEL.TRAIN_LENGTH-lo;
+        to=extra>0 && j<6?point(st,j,st.legs[j].d0+extra):point(st,j-1,st.legs[j-1].d1+extra);
+      } else to=point(st,j,st.legs[j].d0+hi+MODEL.TRAIN_LENGTH);
+      to+=.05;
+      const prior=seed?.crossingTimes?.find(r=>r.j===j);
+      if(prior && prior.from<=frontier && prior.to>frontier) from=prior.from;
+        // 解除扣车产生的申请即使恰好落在命令时刻，也不属于此前已取得的锁闭。
+        else if(seed && from<=frontier && (!prior || prior.from>frontier)) from=frontier+.01;
+      if(prior && prior.to<=frontier) {from=prior.from;to=prior.to;}
+      const r={j,si,kind:entry?'entry':'exit',from,to,lanes:crossing?[1,2]:[lane]};crossings.push(r);
+      for(const lane of r.lanes) add({key:`T/${si}/${lane}`,id:svc.id,owner:svc.set,j,kind:entry?'yard':'routeExit',from,to,approach:from,priority:svc.ev[entry?j-1:j].dep,rank:corridorRank});
+    }
+    dispatch.yardTimes[svc.id]=yards;dispatch.trackTimes[svc.id]=trackTimes;dispatch.crossingTimes[svc.id]=crossings;
+  }
+  for(const tasks of resources.values()) {
+    tasks.sort((a,b)=>{
+      const ac=a.from<=frontier,bc=b.from<=frontier;
+      if(a.key.startsWith('T/') && ac===bc) return ac?a.from-b.from || a.priority-b.priority:a.priority-b.priority || a.id.localeCompare(b.id);
+      // 已运行列车按实际位置排列；未运行列车沿图定顺序。越行后冻结新顺序。
+      const actual=a.kind!=='opposing';
+      return ac!==bc?ac?-1:1:ac?a.from-b.from || a.priority-b.priority:a.kind==='origin' || b.kind==='origin'?a.kind!==b.kind?a.kind==='origin'?-1:1:a.from-b.from:actual?a.rank-b.rank || a.priority-b.priority:a.priority-b.priority || a.id.localeCompare(b.id);
+    });
+    const booked=[];
+    for(const task of tasks) {
+      const conflicts=booked.filter(b=>b.owner!==task.owner && (task.kind!=='opposing' || b.dir!==task.dir) && (task.kind!=='track' || b.dir===task.dir) && (task.kind==='yard'?task.approach:task.from)<b.to-.001 && task.to>b.from+.001);
+      if(conflicts.length && task.from>frontier) {
+        const blocker=conflicts.reduce((a,b)=>a.to>b.to?a:b),st=states[task.id];
+        if(task.kind==='origin') update(dispatch.origins,task.id,0,blocker.to,blocker.id);
+        // 接车只锁至本站，出站冲突留在站内待避，不把站台另一端的占用变成进站条件。
+        else if(task.kind==='opposing' || task.kind==='headway' || task.kind==='routeExit') update(dispatch.departures,task.id,task.j,blocker.to+(task.kind==='routeExit'?MODEL.DOOR_CONFIRM:0),blocker.id);
+        else if(task.kind==='track') {
+          const prev=st.events[task.j];
+          if(task.departureGuard && prev.skipped && task.j>0 && prev.arr>frontier) update(dispatch.departures,task.id,task.j,blocker.to+MODEL.DOOR_CONFIRM,blocker.id);
+          else if(task.departureGuard && prev.dep>frontier) update(dispatch.departures,task.id,task.j,blocker.to+MODEL.DOOR_CONFIRM,blocker.id);
+          else {
+            const row=dispatch.progress[task.id]||(dispatch.progress[task.id]={}),old=row[task.blockId];
+            if(!old || blocker.to>old.until+.001) {row[task.blockId]={j:task.j,km:task.stopKm,until:blocker.to,cause:blocker.id,si:st.events[task.j+1].si,blockId:task.blockId};changed=true;}
+          }
+        }
+        else {
+          // 接车股道占用只防护进站口；站间空闲时可运行到前方站外信号前。
+          // 同向闭塞占用和同股道对向进路由独立预约防护。
+          update(dispatch.arrivals,task.id,task.j,blocker.to,blocker.id);
+        }
+      }
+      booked.push(task);
+    }
+  }
+  return changed;
+}
+
+function doorStatus(arr, dep, t) {
+  const left = dep - t;
+  return t - arr < 3 ? '开门' : left > 10 ? '乘降' : left > MODEL.DOOR_CONFIRM ? '关门' : '门闭确认';
+}
+
+function serviceLane(svc, si) {
+  if (si === 0) return svc.dir === 'down' ? (downSeq(svc.id) % 2 === 0 ? 1 : 2) : (upSeq(svc.id) % 2 === 1 ? 1 : 2);
+  if (si === 6) return svc.dir === 'down' ? sideOfDown(downSeq(svc.id)) : sideOfUp(upSeq(svc.id));
+  return svc.dir === 'down' ? 1 : 2;
+}
+
+// 跟随实际股道径路取限速；道岔直股不套用侧向45，越行正线不套用站台80。
+function motionRoute(svc,skipStops=[]) {
+  const turnouts=[2,4].filter(si=>!skipStops.includes(si));
+  if(serviceLane(svc,0)===(svc.dir==='down'?2:1)) turnouts.push(0);
+  if(serviceLane(svc,6)===(svc.dir==='down'?2:1)) turnouts.push(5);
+  const platforms=[0,1,3,5,6,...[2,4].filter(si=>!skipStops.includes(si))];
+  return {turnouts,platforms};
+}
+
+const RAIL_BLOCKS = (() => {
+  const result = [];
+  for (let si = 0; si < STATIONS.length - 1; si++) {
+    const from = STATIONS[si].km + MODEL.STATION_ZONE / 1000;
+    const to = STATIONS[si + 1].km - MODEL.STATION_ZONE / 1000;
+    const n = Math.max(1, Math.ceil((to - from) * 1000 / MODEL.BLOCK_LENGTH));
+    for (let lane = 1; lane <= 2; lane++) for (let i = 0; i < n; i++) {
+      result.push({ id: `${lane === 1 ? 'D' : 'U'}${si + 1}${String(i + 1).padStart(2, '0')}`, si, lane, index: i,
+        from: from + MODEL.BLOCK_LENGTH*i/1000, to: Math.min(to,from+MODEL.BLOCK_LENGTH*(i+1)/1000) });
+    }
+  }
+  return result;
+})();
+
+function markDisplayOccupancy(blocks,live) {
+  for(const b of blocks) b.displayOccupied=b.occupied.slice();
+  for(const st of live) {
+    if(st.seg.kind!=='run') continue;
+    const touched=blocks.filter(b=>b.occupied.includes(st.svc.id));
+    if(!touched.length) continue;
+    const head=touched.reduce((a,b)=>st.svc.dir==='down'?(b.from>a.from?b:a):(b.to<a.to?b:a));
+    for(const b of blocks) if(b.si===head.si && b.lane===head.lane && Math.abs(b.index-head.index)<=1)
+      if(!b.displayOccupied.includes(st.svc.id)) b.displayOccupied.push(st.svc.id);
+  }
+}
+
+function indexBlockReservations(states) {
+  const windows = [];
+  for (const st of states) {
+    let from = Infinity, to = -Infinity;
+    const locks = Object.entries(st.trackTimes || {}).filter(([,lock])=>lock.from<lock.to);
+    for (const [,lock] of locks) {
+      from = Math.min(from,lock.from);
+      to = Math.max(to,lock.to);
+    }
+    if (locks.length) windows.push({id:st.svc.id,from,to,locks});
+  }
+  return windows;
+}
+
+function railTelemetry(svcState, sets, t, limits=null, reservations=null) {
+  const states = Object.values(svcState);
+  const live = states.filter(st=>st.phase==='run');
+  const departures = {down:[],up:[]};
+  for (const st of states) {
+    const candidates = departures[st.svc.dir];
+    if (st.phase!=='run' && st.phase!=='pre') continue;
+    const count=st.phase==='pre'?1:st.events.length-1;
+    for (let j=0;j<count;j++) {
+      const e=st.events[j];
+      if (candidates[e.si] || !(e.dep-t<=MODEL.ROUTE_PREPARE)) continue;
+      if (st.phase==='pre' || st.seg.si===e.si || e.skipped && st.seg.nextSi===e.si) candidates[e.si]={st,e,j};
+    }
+  }
+  const blocks = RAIL_BLOCKS.map(b => ({ ...b, occupied: [], reservedBy: [] }));
+  const tracks=new Map();
+  for(const b of blocks) {const key=b.si+'/'+b.lane;if(!tracks.has(key))tracks.set(key,[]);tracks.get(key).push(b);}
+  const platforms = Array.from({ length: STATIONS.length }, () => ({ 1: [], 2: [] }));
+  const mainOccupancy=Array.from({length:STATIONS.length},()=>({1:[],2:[]}));
+  const routes = [], signals = [];
+  for (const st of live) {
+    const svc = st.svc, seg = st.seg, sign = svc.dir === 'down' ? 1 : -1;
+    const tail = seg.km - sign * MODEL.TRAIN_LENGTH / 1000;
+    for (const b of blocks) {
+      const lane = b.si === 5 ? serviceLane(svc, 6) : svc.dir === 'down' ? 1 : 2;
+      if (b.lane === lane && Math.max(tail, seg.km) > b.from && Math.min(tail, seg.km) < b.to) b.occupied.push(svc.id);
+    }
+    for (let si = 0; si < STATIONS.length; si++) {
+      const a = STATIONS[si].km - MODEL.ARRIVAL_LENGTH / 2000, b = STATIONS[si].km + MODEL.ARRIVAL_LENGTH / 2000;
+      if (Math.max(tail, seg.km) >= a && Math.min(tail, seg.km) <= b)
+        ((st.skipStops||[]).includes(si) && [2,4].includes(si)?mainOccupancy:platforms)[si][serviceLane(svc, si)].push(svc.id);
+    }
+  }
+  for (const [id, set] of Object.entries(sets)) {
+    if (set.state === 'turn') platforms[set.at][serviceLane(set.from, set.at)].push(set.from.id);
+    if (set.state === 'idle' && set.next && svcState[set.next.id].originEntry<=t) {
+      const si = set.next.ev[0].si; platforms[si][serviceLane(set.next, si)].push(set.next.id);
+    }
+    if (set.state === 'done' && set.last && (set.last.ev[6].si === 6 || t - set.since < 90)) {
+      const si = set.last.ev[6].si; platforms[si][serviceLane(set.last, si)].push(set.last.id);
+    }
+  }
+  const byBlock = new Map(blocks.map(b=>[b.id,b]));
+  for (const {id,from,to,locks} of reservations ?? indexBlockReservations(states)) {
+    if (!(from<=t && t<to)) continue;
+    for (const [blockId,lock] of locks) if (lock.from<=t && t<lock.to) byBlock.get(blockId)?.reservedBy.push(id);
+  }
+  // 度假区—浦东为两股可双向使用的线路，显示方向取已建立的预约/实际运行方向。
+  const bidirectional=new Map();
+  for(const st of states) {
+    const j=st.svc.dir==='down'?5:0,leg=st.events[j],next=st.events[j+1],lane=serviceLane(st.svc,6);
+    const track=tracks.get('5/'+lane),first=track[st.svc.dir==='down'?0:track.length-1];
+    const lock=st.trackTimes?.[first.id];
+    if((lock?.from??leg.dep)<=t && t<next.arr+MODEL.BLOCK_RELEASE) bidirectional.set(lane,st.svc.dir);
+  }
+  for (const b of blocks) {
+    b.direction=b.si===5?(bidirectional.get(b.lane)||null):(b.lane===1?'down':'up');
+    b.aspects={};
+    for(const dir of ['down','up']) {
+      const next=tracks.get(b.si+'/'+b.lane)[b.index+(dir==='down'?1:-1)];
+      b.aspects[dir]=b.occupied.length?'R':next?.occupied.length?'Y':'G';
+    }
+    b.aspect=b.aspects[b.direction||'down'];
+  }
+  for(const st of live) if(st.seg.signalWait?.blockId) {
+    const sign=st.svc.dir==='down'?1:-1,boundary=st.seg.signalWait.km+sign*MODEL.BLOCK_STOP_MARGIN/1000;
+    const protectedBlock=blocks.find(b=>b.lane===(b.si===5?serviceLane(st.svc,6):st.svc.dir==='down'?1:2) && Math.abs((sign>0?b.from:b.to)-boundary)<1e-7);
+    if(protectedBlock) {protectedBlock.aspects[st.svc.dir]='R';if(protectedBlock.direction===st.svc.dir)protectedBlock.aspect='R';}
+  }
+  const freePlatform = (si, lane, own,bypass=false) => !(bypass?mainOccupancy:platforms)[si][lane].some(id => id !== own);
+  for (let si = 0; si < STATIONS.length; si++) for (const dir of ['down', 'up']) {
+    if (!(si === 0 && dir === 'down') && !(si === 6 && dir === 'up')) {
+      const st = live.find(st => st.svc.dir === dir && st.seg.kind === 'run' && st.seg.nextSi === si && Math.abs(st.seg.km - STATIONS[si].km) <= MODEL.ROUTE_APPROACH);
+      const lane = st ? serviceLane(st.svc, si) : dir === 'down' ? 1 : 2;
+      const passed = st && Math.abs(st.seg.km - STATIONS[si].km) <= MODEL.STATION_ZONE / 1000;
+      const bypass=st && [2,4].includes(si) && (st.skipStops||[]).includes(si);
+      const incoming=dir==='down'?si-1:si;
+      const routeOwned=st && (st.yardTimes?.[st.seg.j+1]?.lockFrom??-Infinity)<=t && (st.crossingTimes||[]).filter(r=>r.si===si&&r.kind==='entry').every(r=>r.from<=t && t<r.to);
+      const open = st && routeOwned && !passed && (!limits || limits[dir][incoming]>0) && freePlatform(si, lane, st.svc.id,bypass);
+      const aspect = open ? !bypass && [2, 4].includes(si) ? 'YY' : 'G' : 'R';
+      const side = st ? serviceLane(st.svc, si === 5 ? 6 : si) : lane;
+      signals.push({ si, dir, lane, side, kind: 'entry', aspect,bypass:!!bypass });
+      if (st && routeOwned && freePlatform(si, lane, st.svc.id,bypass)) routes.push({ kind: 'entry', si, lane, svcId: st.svc.id, dir, side, ready: true,locked:true,skipStops:st.skipStops||[] });
+    }
+    if (!(si === 0 && dir === 'up') && !(si === 6 && dir === 'down')) {
+      const depart = departures[dir][si];
+      const lane = depart ? serviceLane(depart.st.svc, si) : dir === 'down' ? 1 : 2;
+      const sec = dir === 'down' ? si : si - 1;
+      const next = [...(tracks.get(sec+'/'+(sec === 5 && depart ? serviceLane(depart.st.svc, 6) : dir === 'down' ? 1 : 2))||[])];
+      if (dir === 'up') next.reverse();
+      const trackOwned=depart && next.slice(0,trackingClearBlocks()).every(b=>{
+        const lock=depart.st.trackTimes?.[b.id];return lock && lock.from<=t && t<lock.to;
+      });
+      const crossingClear=depart && (depart.st.crossingTimes||[]).filter(r=>r.si===si&&r.kind==='exit').every(r=>r.from<=t && t<r.to);
+      const clear = depart && !depart.e.blocked && !depart.e.controlHeld && (!limits || limits[dir][sec]>0) && !next.slice(0,trackingClearBlocks()).some(b => b.occupied.some(id => id !== depart.st.svc.id));
+      const through=depart && !!depart.e.skipped;
+      const bypass=through && [2,4].includes(si);
+      const exitZone = MODEL.ARRIVAL_LENGTH / 2000;
+      const passed = depart && depart.st.seg && depart.st.seg.kind === 'run' && (dir==='down'?1:-1)*(depart.st.seg.km - STATIONS[si].km) > exitZone;
+      const ready = depart && trackOwned && crossingClear && (through || t >= depart.e.dep - MODEL.DOOR_CONFIRM) && (depart.e.signalHoldUntil===undefined || t>=depart.e.signalHoldUntil) && !passed && clear;
+      signals.push({ si, dir, lane, kind: 'exit', aspect: ready ? 'G' : 'R',bypass:!!bypass });
+      // 越行站正线和到发线各有独立信号；未选择的另一条径路始终显示红灯。
+      if([2,4].includes(si)) signals.push({si,dir,lane,kind:'exit',aspect:'R',bypass:!bypass});
+
+      if (depart && !passed && clear) routes.push({ kind: 'exit', si, lane, svcId: depart.st.svc.id, dir, side: serviceLane(depart.st.svc, si === 5 ? 6 : si), ready: !!ready,locked:!!(trackOwned&&crossingClear),skipStops:depart.st.skipStops||[] });
+    }
+  }
+  // 已放行后即使扣车或车头越过信号，仍显示锁闭光带，直到车尾出清。
+  for(const st of states) for(let j=0;j<6;j++) {
+    const e=st.events[j],si=e.si,dir=st.svc.dir,sec=dir==='down'?si:si-1;
+    const lane=sec===5?serviceLane(st.svc,6):dir==='down'?1:2;
+    const track=tracks.get(sec+'/'+lane)||[],first=track[dir==='down'?0:track.length-1];
+    const lock=first&&st.trackTimes?.[first.id],cross=st.crossingTimes?.find(r=>r.j===j&&r.kind==='exit');
+    const until=Math.max(st.yardTimes?.[j]?.to??-Infinity,cross?.to??-Infinity);
+    if(!lock || !(lock.from<=t&&t<lock.to&&t<until)) continue;
+    if(cross && !(cross.from<=t&&t<cross.to)) continue;
+    if(!routes.some(r=>r.kind==='exit'&&r.svcId===st.svc.id&&r.si===si)) routes.push({kind:'exit',si,lane:serviceLane(st.svc,si),svcId:st.svc.id,dir,side:serviceLane(st.svc,si===5?6:si),ready:false,locked:true,skipStops:st.skipStops||[]});
+  }
+  // 前后区段的红色显示范围与实际车身占用分开，信号推演仍使用实际占用。
+  markDisplayOccupancy(blocks,live);
+  return { blocks, platforms, mainOccupancy, routes, signals };
+}
+
+class Sim {
+  constructor() {
+    const { list, byId } = buildServices();
+    this.services = list;          // 按始发时间排序
+    this.byId = byId;
+    this.down = list.filter(s => s.dir === 'down');
+    this.time = CFG.DAY_START;
+    this.speed = 60;
+    this.playing = false;
+    this.follow = true;
+    this.injections = [];          // {id, simTime, setId, setSeq, fromOff, sec, svcId}
+    this._nextInjId = 1;
+    this._cache = null;
+    this._cacheT = -1;
+    this._cacheInj = -1;
+    this.endedLogged = false;
+    this.sectionLimits={up:[...DEFAULT_SECTION_LIMITS],down:[...DEFAULT_SECTION_LIMITS]};
+    this.initialLimits={up:[...DEFAULT_SECTION_LIMITS],down:[...DEFAULT_SECTION_LIMITS]};
+    this.limitHistory=[];
+    this._dispatchCache=null;
+    this.skipOrders={};
+    this.initialSkipOrders={};
+    this.initialTrainOrders={};
+    this.initialControlEvents=[];
+    this._nextCommandId=1;
+  }
+
+  /* ---------- 控制 ---------- */
+  reset() { const limits=this.limitAt(this.time);this.sectionLimits={up:[...limits.up],down:[...limits.down]};this.time = CFG.DAY_START; this.playing = false; this.injections = []; this.skipOrders={};this.initialSkipOrders={};this.initialTrainOrders={};this.initialControlEvents=[];this._nextCommandId=1;this.initialLimits={up:[...limits.up],down:[...limits.down]};this.limitHistory=[];this.invalidateDispatch(); }
+  invalidateDispatch() {this._dispatchCache=null;this._cacheT=-1;}
+  jump(t) { this.time = Math.max(CFG.DAY_START - 60, Math.min(CFG.DAY_END + 60, t)); this._cacheT = -1; }
+  setSectionLimit(si,value,dir) {
+    if(!['up','down'].includes(dir) || !Number.isInteger(si) || si<0 || si>=6 || !Number.isInteger(value) || value<0 || value>160 || value%10!==0) return false;
+    const at=this.time,previous=this.limitAt(at);
+    if(previous[dir][si]===value) return false;
+    const before=this.buildState(at);
+    const limits={up:[...previous.up],down:[...previous.down]};limits[dir][si]=value;
+    // 开台前设置作为初始配置；运营中的指令保存状态，只向未来生效。
+    this.limitHistory=this.limitHistory.filter(order=>order.at<=at);
+    if(at<=CFG.DAY_START) {this.initialLimits=limits;this.limitHistory=[];}
+    else this.limitHistory.push({at,limits,skipOrders:this.skipAt(at),trainOrders:this.trainAt(at),snapshot:before.svcState});
+    this.sectionLimits={up:[...limits.up],down:[...limits.down]};this.invalidateDispatch();return true;
+  }
+  limitAt(t) {
+    let limits=this.initialLimits;
+    for(const order of this.limitHistory) {if(order.at>t) break;limits=order.limits;}
+    return limits;
+  }
+  skipAt(t) {let orders=this.initialSkipOrders;for(const order of this.limitHistory) {if(order.at>t) break;orders=order.skipOrders||orders;}return orders;}
+  trainAt(t) {let orders=this.initialTrainOrders;for(const order of this.limitHistory) {if(order.at>t) break;orders=order.trainOrders||orders;}return orders;}
+  holdTarget(st,t=this.time) {
+    if(!st || st.phase==='done') return null;
+    if(st.phase==='pre') return st.events[0].si;
+    if(st.seg.kind==='dwell' && st.seg.j<6) return st.seg.si;
+    return st.events.find((e,j)=>j<6 && e.arr>t && !e.skipped)?.si??null;
+  }
+  setTrainControl(svcId,kind,enabled=true) {
+    if(!this.byId[svcId] || !['hold','brake'].includes(kind) || typeof enabled!=='boolean') return false;
+    const at=this.time,before=this.buildState(at),st=before.svcState[svcId],previous=this.trainAt(at),row=previous[svcId]||{};
+    if(enabled && (kind==='hold'?this.holdTarget(st,at)===null:st.phase!=='run')) return false;
+    if(!!row[kind]===enabled) return false;
+    const orders=Object.fromEntries(Object.entries(previous).map(([id,order])=>[id,{...order}]));
+    orders[svcId]={...row};
+    if(enabled) orders[svcId][kind]={at,si:kind==='hold'?this.holdTarget(st,at):st.seg.si};else delete orders[svcId][kind];
+    this.limitHistory=this.limitHistory.filter(order=>order.at<=at);
+    const si=kind==='hold'?(enabled?orders[svcId].hold.si:row.hold.si):st.seg.si;
+    const place=kind==='brake' && st.seg.kind==='run'?`${STATIONS[si].name}→${STATIONS[st.seg.nextSi].name}`:STATIONS[si].name;
+    const command={t:at,seq:this._nextCommandId++,svc:svcId,si,kind:'control',action:enabled?kind:'release'+kind,text:`调度命令 · ${svcId} ${kind==='hold'?(enabled?'扣车于':'解除扣车于')+place:(enabled?'紧急制动':'解除紧急制动')+' · '+place}`};
+    // 控制指令也冻结真实位置；运行中的扣车作用于下一处正常停站。
+    if(at<=CFG.DAY_START) {this.initialTrainOrders=orders;this.initialControlEvents.push(command);this.limitHistory=[];}
+    else this.limitHistory.push({at,limits:this.limitAt(at),skipOrders:this.skipAt(at),trainOrders:orders,snapshot:before.svcState,command});
+    this.invalidateDispatch();return true;
+  }
+  skipStopStatus(svcId,si,t=this.time) {
+    const denied=reason=>({allowed:false,reason});
+    const svc=this.byId[svcId];
+    if(!svc || !Number.isInteger(si) || si<=0 || si>=STATIONS.length-1) return denied('仅可调整中间站');
+    const st=this.buildState(t).svcState[svcId],event=st.events.find(e=>e.si===si);
+    if(this.trainAt(t)[svcId]?.hold?.si===si) return denied('本站已扣车');
+    if(!event || event.arr<=t || st.phase==='done') return denied('已到达或通过');
+    if(st.yardTimes?.[st.events.indexOf(event)]?.lockFrom<=t) return denied('进路已锁闭');
+    if(st.phase==='pre' || !st.seg || (svc.dir==='down'?STATIONS[si].km-st.seg.km:st.seg.km-STATIONS[si].km)>MODEL.SKIP_APPROACH) return {allowed:true,reason:''};
+    return denied('已进入接近区');
+  }
+  canSkipStop(svcId,si,t=this.time) { return this.skipStopStatus(svcId,si,t).allowed; }
+  setSkipStop(svcId,si,enabled=true,t=this.time) {
+    if(typeof enabled!=='boolean' || !this.canSkipStop(svcId,si,t)) return false;
+    const before=this.buildState(t),previous=this.skipAt(t),orders=Object.fromEntries(Object.entries(previous).map(([id,stops])=>[id,stops.slice()]));
+    const stops=new Set(orders[svcId]||[]);
+    if(stops.has(si)===enabled) return false;
+    if(enabled) stops.add(si);else stops.delete(si);
+    orders[svcId]=Array.from(stops);this.limitHistory=this.limitHistory.filter(order=>order.at<=t);
+    const passing=[2,4].includes(si),action=enabled?(passing?'越行通过':'越站通过'):(passing?'取消越行，恢复停站':'取消越站，恢复停站');
+    const command={t,seq:this._nextCommandId++,svc:svcId,si,kind:'control',action:enabled?'skip':'cancelSkip',text:`调度命令 · ${svcId} ${STATIONS[si].name} ${action}`};
+    if(t<=CFG.DAY_START) {this.initialSkipOrders=orders;this.initialControlEvents.push(command);this.limitHistory=[];}
+    else this.limitHistory.push({at:t,limits:this.limitAt(t),skipOrders:orders,trainOrders:this.trainAt(t),snapshot:before.svcState,command});
+    this.skipOrders=orders;this.invalidateDispatch();return true;
+  }
+
+  /* ---------- 调度指令 ---------- */
+  injectDelay(svcId, sec, reason) {
+    const svc = this.byId[svcId];
+    if (!svc || svc.set === 0) return null;
+    const t = this.time;
+    // 目标车底、当前车次在编组内的序号
+    let setSeq = svc.setSeq, fromOff = 0;
+    if (t > svc.depAbs) {
+      const dur = svc.pat[6][1];
+      fromOff = Math.max(0, Math.min(dur, t - (svc.depAbs + this._setAddBefore(svc))));
+      if (t >= svc.endAbs + this._setAddBefore(svc) + sec) return null; // 已终到
+    }
+    const inj = {
+      id: this._nextInjId++, simTime: t, setId: svc.set, setSeq, fromOff,
+      sec, svcId, reason: reason || '调度指令',
+    };
+    this.injections.push(inj);
+    this.invalidateDispatch();
+    return inj;
+  }
+  clearSetDelay(setId) {
+    this.injections = this.injections.filter(i => i.setId !== setId);
+    this.invalidateDispatch();
+  }
+  clearAllDelays() { this.injections = []; this.invalidateDispatch(); }
+
+  /* ---------- 重放核心 ---------- */
+  _setAddBefore(svc) { // 该车次出发前已累计的延误（仅用于实时注入时估算 fromOff）
+    let sum = 0;
+    for (const a of this.injections) {
+      if (a.setId === svc.set && (a.setSeq < svc.setSeq || a.simTime <= svc.depAbs)) sum += a.sec;
+    }
+    return sum;
+  }
+
+  solveDispatch(t, limitOrder, injs) {
+    const limits = limitOrder ? limitOrder.limits : this.initialLimits;
+    const frontier = limitOrder ? limitOrder.at : -Infinity;
+    const trainOrders = this.trainAt(t);
+    const dispatch = {departures:{},origins:{},arrivals:{},progress:{},causes:{},yardTimes:{},rankTimes:{}};
+
+    // ---- 1. 车底延误指令集（按车底聚合） ----
+    const adds = {};                                    // setId -> [{setSeq, fromOff, sec, kind, cause}]
+    for (const inj of injs) {
+      (adds[inj.setId] = adds[inj.setId] || []).push({
+        setSeq: inj.setSeq, fromOff: inj.fromOff, sec: inj.sec,
+        kind: 'cmd', svcId: inj.svcId, simTime: inj.simTime,
+      });
+    }
+
+    const timeAt = (svc, off) => {
+      let s = svc.depAbs + off;
+      const arr = adds[svc.set] || [];
+      for (const a of arr) {
+        if (a.setSeq < svc.setSeq || (a.setSeq === svc.setSeq && off >= a.fromOff)) s += a.sec;
+      }
+      return s;
+    };
+
+    // ---- 2. 度假区—浦东区段 约束（前向扫描，产生待避） ----
+    // 口径（2026-10-08 用户核定）：浦东折返 6′、虹桥折返 20′、7 组车底、图定间隔 15′ 均匀、基线零待避。
+    // 约束 = 「同方向前车出清」+ 终端到发股道占用（延误时触发待避，正常图定富余 ≥8 min）：
+    //   ① 下行 S_i 进入区段须待 S(i−1) 抵达浦东（前车出清）；
+    //   ② 上行 N_k 进入区段须待 N(k−1) 抵达度假区（前车自浦东端出清）；
+    //   ③ 浦东接车面（侧别）须待同侧前车出发（S(i−2) 的返程 N(i+66) 发车）；
+    //   ④ 虹桥接车面须待同侧前车出发（N(k−2) 的下行 S(k−63) 发车）。
+    const holds = [];
+    const holdCand = {};                                 // svcId -> {required, cause, atOff, atName}
+    const holdAt = (svc, atOff, required, cause, atName) => {
+      const c = holdCand[svc.id];
+      if (!c || required > c.required) holdCand[svc.id] = { required, cause, atOff, atName };
+    };
+    const entryD = DOWN_PAT[5][1];                        // 下行度假区发车偏移（进入区段）
+    for (let i = 1; i <= 66; i++) {
+      const svc = this.byId[`S${String(i).padStart(3, '0')}`];
+      // ① 前车出清区段（抵达浦东）
+      if (i >= 2) {
+        const lead = this.byId[`S${String(i - 1).padStart(3, '0')}`];
+        holdAt(svc, entryD, timeAt(lead, DOWN_PAT[6][0]) + 30, lead.id, '度假区');
+      }
+      // ③ 浦东接车面（同侧前车 S(i−2) 的返程出发）
+      if (i >= 3 && i + 66 <= 132) {
+        const facePrev = this.byId[`N${String(i + 66).padStart(3, '0')}`];   // S(i−2) 的返程（链 N(68+i)）
+        if (facePrev) holdAt(svc, entryD, timeAt(facePrev, 0) - (DOWN_PAT[6][0] - DOWN_PAT[5][1]) + 60, facePrev.id, '度假区');
+      }
+    }
+    for (let k = 68; k <= 132; k++) {
+      const svc = this.byId[`N${String(k).padStart(3, '0')}`];
+      // ② 前车自浦东端出清（抵达度假区）
+      const lead = this.byId[`N${String(k - 1).padStart(3, '0')}`];
+      holdAt(svc, 0, timeAt(lead, UP_PAT[1][0]) + 30, lead.id, '浦东');
+      // ④ 虹桥接车面（同侧前车 N(k−2) 的下行出发）
+      if (k >= 69 && k - 2 >= 67) {
+        const itsDown = downOfUpSeq(k - 2);
+        if (itsDown) {
+          const dSvc = this.byId[itsDown];
+          // N_k 抵虹桥 ≈ 发车 + 40′；要求 ≥ N(k−2) 的下行发车 + 60 s
+          holdAt(svc, 0, timeAt(dSvc, 0) - 40 * 60 + 60, dSvc.id, '浦东');
+        }
+      }
+    }
+    // 应用待避（每车取最紧约束；按名义进入时刻排序，保证前车约束先行生效）
+    const holdOrder = Object.keys(holdCand).sort((a, b) =>
+      (this.byId[a].depAbs + holdCand[a].atOff) - (this.byId[b].depAbs + holdCand[b].atOff));
+    for (const hid of holdOrder) {
+      const c = holdCand[hid];
+      const svc = this.byId[hid];
+      const tEntry = timeAt(svc, c.atOff);
+      if (tEntry < c.required - 0.5) {
+        const w = c.required - tEntry;
+        (adds[svc.set] = adds[svc.set] || []).push({
+          setSeq: svc.setSeq, fromOff: c.atOff, sec: w, kind: 'hold', cause: c.cause, svcId: svc.id,
+        });
+        holds.push({
+          svc: svc.id, set: svc.set,
+          side: svc.dir === 'down' ? sideOfDown(downSeq(svc.id)) : sideOfUp(upSeq(svc.id)),
+          w, at: timeAt(svc, c.atOff), cause: c.cause, atName: c.atName,
+        });
+      }
+    }
+
+    let plans;
+    for (let iteration = 0; ; iteration++) {
+      plans = this.planServices(limitOrder, limits, frontier, trainOrders, dispatch, timeAt);
+      if (!enforceOccupancy(plans,this.services,dispatch,frontier)) break;
+      if (iteration >= this.services.length*8) throw new Error('区间占用计划未收敛');
+    }
+    for (const st of Object.values(plans)) {
+      // 帧之间共享到发和径路资料，命令快照也可安全保留这些记录。
+      st.events.forEach(Object.freeze);
+      Object.freeze(st.events);
+      Object.freeze(st.skipStops);
+      Object.defineProperties(st,{
+        trackTimes:{value:dispatch.trackTimes[st.svc.id]||{}},
+        crossingTimes:{value:dispatch.crossingTimes[st.svc.id]||[]},
+        yardTimes:{value:dispatch.yardTimes[st.svc.id]||[]},
+      });
+      for (const e of st.events) if (e.signalHoldUntil!==undefined) holds.push({
+        svc:st.svc.id,set:st.svc.set,w:e.dep-e.signalHoldFrom,at:e.dep,
+        begin:Math.max(e.arr,e.signalHoldFrom),cause:e.holdCause,atName:STATIONS[e.si].name,
+      });
+      // 站外等待在停稳时记入日志，与到站分开。
+      const seen = new Set();
+      for (const leg of st.legs) if (leg.profile.pieces && !seen.has(leg.profile)) {
+        seen.add(leg.profile);
+        const pieces=leg.profile.pieces;
+        for (let i=0;i<pieces.length-1;i++) {
+          const begin=leg.start+pieces[i].at+pieces[i].profile.duration,at=leg.start+pieces[i+1].at;
+          if (!(begin<at) || !Number.isFinite(begin)) continue;
+          const wait=pieces[i].wait;
+          if (!wait) continue;
+          holds.push({svc:st.svc.id,set:st.svc.set,w:at-begin,at,begin,cause:wait.cause,atName:wait.blockId?wait.blockId+'区段前':STATIONS[wait.si].name+'进站信号前'});
+        }
+      }
+    }
+    return {limits,plans,holds,reservations:indexBlockReservations(Object.values(plans))};
+  }
+
+  planServices(limitOrder, limits, frontier, trainOrders, dispatch, timeAt) {
+    const plans = {};
+    const previousSet={};
+    for (const svc of this.services) {
+      const seed=limitOrder && limitOrder.snapshot[svc.id];
+      const control=trainOrders[svc.id]||{};
+      const events = svc.ev.map(e => ({
+        si: e.si, arrPlan: timeAt(svc, e.arr - svc.depAbs), depPlan: timeAt(svc, e.dep - svc.depAbs),
+        arr: timeAt(svc, e.arr - svc.depAbs), dep: timeAt(svc, e.dep - svc.depAbs),
+      }));
+      const skipStops=((limitOrder && limitOrder.skipOrders || this.initialSkipOrders)[svc.id]||[]).slice(),legs=Array(6);
+      const previous=previousSet[svc.set],normalTurn=svc.ev[0].si===6?CFG.TURN_PV:CFG.TURN_HQ;
+      const turn=previous && svc.ev[0].si===0 && previous.endAct>previous.svc.endAbs+.5?MODEL.RECOVERY_TURN_HQ:normalTurn;
+      const originWait=dispatch.origins[svc.id]?.[0]??-Infinity;
+      const readyAt=seed && seed.readyAt<=frontier?seed.readyAt:Math.max(events[0].depPlan,previous?previous.endAct+turn:originWait);
+      const originEntry=seed && seed.originEntry<=frontier?seed.originEntry:previous?previous.endAct:Math.max(svc.overnight?CFG.DAY_START:events[0].depPlan-600,originWait);
+      const signalWaits=dispatch.departures[svc.id]||{};
+      events[0].arr=events[0].dep=readyAt;
+      const sign=svc.dir==='down'?1:-1;
+      for(let j=0;j<6;) {
+        let end=j+1;
+        while(end<6 && skipStops.includes(events[end].si) && signalWaits[end]===undefined) {
+          const section=Math.min(events[end].si,events[end+1].si);
+          const prior=seed?.events[end];
+          // 越站车可运行至封锁入口。解除时保留已发生的停车，从本站续行。
+          if(prior?.arr<=frontier && prior.dep>prior.arr) break;
+          if(limits[svc.dir][section]===0) {
+            const gap=seed?.seg?.kind==='run'?sign*(STATIONS[events[end].si].km-seed.seg.km)*1000:Infinity;
+            // 近距离临时封锁时仍按当前速度制动，允许前端在制动过程中越过站中心。
+            if(!(gap>=0 && gap<(seed?.seg?.speed/3.6)**2/(2*MODEL.BRAKE))) break;
+          }
+          end++;
+        }
+        const a=events[j],b=events[end];
+        const oldA=seed && seed.events[j],oldB=seed && seed.events[end];
+        if(oldA && oldA.arr<=frontier) a.arr=oldA.arr;
+        if(oldA && oldA.dep<=frontier) a.dep=oldA.dep;
+        else if(oldA && oldA.arr<=frontier) a.dep=oldA.blocked || oldA.controlHeld || oldA.signalHoldUntil!==undefined?Math.max(a.skipped?a.arr:a.depPlan,a.arr+(a.minDwell||0),frontier+(a.skipped?0:MODEL.DOOR_CONFIRM)):oldA.dep;
+        // 已经过完的区间和到发记录原样保留，不用新限速回算历史。
+        if(oldB && oldB.arr<=frontier) {
+          for(let k=j;k<end;k++) {
+            legs[k]=seed.legs[k];Object.assign(events[k+1],seed.events[k+1]);
+          }
+          j=end;continue;
+        }
+        const continuing=!!(seed && seed.seg && seed.seg.kind==='run' && seed.seg.j>=j && seed.seg.j<end && oldA.dep<=frontier);
+        if(!oldA || oldA.dep>frontier) {
+          a.controlHeld=false;a.emergency=false;
+          delete a.signalHoldUntil;delete a.signalHoldFrom;delete a.holdCause;
+          if(control.hold && control.hold.si===a.si) {a.dep=Infinity;a.controlHeld=true;}
+          const unheld=a.dep;a.dep=Math.max(a.dep,signalWaits[j]??-Infinity);
+          if(a.dep>unheld+.001) {a.signalHoldUntil=signalWaits[j];a.signalHoldFrom=unheld;a.holdCause=dispatch.causes[`${svc.id}/${j}`];}
+        }
+        const initial=continuing?{distance:Math.abs(seed.seg.km-STATIONS[a.si].km)*1000,speed:seed.seg.speed}:{distance:0,speed:0};
+        let start=continuing?frontier:a.dep;
+        const arrivalWaits=Object.entries(dispatch.arrivals[svc.id]||{}).filter(([k])=>Number(k)>j && Number(k)<=end).map(([k,until])=>({distance:Math.abs(STATIONS[events[Number(k)].si].km-STATIONS[a.si].km)*1000-MODEL.SIGNAL_STOP_OFFSET,until,si:events[Number(k)].si,cause:dispatch.causes[`${svc.id}/${k}`]}));
+        for(const wait of Object.values(dispatch.progress[svc.id]||{})) if(wait.j>=j && wait.j<end) arrivalWaits.push({...wait,distance:sign*(wait.km-STATIONS[a.si].km)*1000});
+        arrivalWaits.sort((a,b)=>a.distance-b.distance);
+        let profile=arrivalWaits.length?motionWithSignalWait(a.si,b.si,b.arrPlan-start,limits[svc.dir],motionRoute(svc,skipStops),initial,start,arrivalWaits):motionProfile(a.si,b.si,b.arrPlan-start,limits[svc.dir],motionRoute(svc,skipStops),initial);
+        if(control.brake) {
+          const distance=Math.abs(STATIONS[b.si].km-STATIONS[a.si].km)*1000;
+          profile={distance,initial,stopDistance:Math.min(distance,initial.distance+(initial.speed/3.6)**2/(2*MODEL.EMERGENCY_BRAKE)),brake:MODEL.EMERGENCY_BRAKE,closed:true,emergency:true,duration:Infinity,minimum:Infinity,feasible:false};
+          a.emergency=true;
+        }
+        a.blocked=profile.closed;
+        if(profile.closed && !continuing) {a.dep=Infinity;start=Infinity;}
+        const recovering=a.dep>svc.ev[j].dep+.5 || continuing && seed.delay>.5;
+        for(let k=j;k<end;k++) {
+          const e=events[k+1],d0=Math.abs(STATIONS[events[k].si].km-STATIONS[a.si].km)*1000,d1=Math.abs(STATIONS[e.si].km-STATIONS[a.si].km)*1000;
+          e.arr=start+(k+1===end?profile.duration:motionTimeAtDistance(profile,d1));
+          e.skipped=skipStops.includes(e.si) && k+1<6;
+          if(e.skipped) e.dep=e.arr;
+          if(seed && seed.events[k+1].arr<=frontier) Object.assign(e,seed.events[k+1]);
+          legs[k]={profile,start,d0,d1,recovering};
+        }
+        const dwell=end===6 || b.skipped?0:svc.ev[end].dep-svc.ev[end].arr;
+        const late=b.arr>svc.ev[end].arr+.5;
+        b.minDwell=late?Math.min(dwell,MODEL.RECOVERY_DWELL):dwell;
+        b.dep=end===6?b.arr:Math.max(b.skipped?b.arr:b.depPlan,b.arr+b.minDwell);
+        b.recoverySaved=end===6 || !Number.isFinite(b.dep)?0:Math.max(0,Math.max(b.depPlan,b.arr+dwell)-b.dep);
+        j=end;
+      }
+      const depAct = events[0].dep, endAct = events[6].arr;
+      const st = { svc, depAct, endAct, readyAt, events, skipStops,originEntry,control,turnMinimum:turn,turnRecoverySaved:previous && Number.isFinite(depAct)?Math.max(0,Math.max(events[0].depPlan,previous.endAct+normalTurn)-depAct):0 };
+      Object.defineProperty(st,'legs',{value:legs}); // 内部连续运行计划，避免序列化时重复输出大数组。
+      Object.defineProperty(st,'planSeed',{value:seed});
+      previousSet[svc.set]=st;
+      plans[svc.id]=st;
+    }
+    return plans;
+  }
+
+  buildState(t) {
+    if (this._cache && this._cacheT === t && this._cacheInj === this.injections.length) return this._cache;
+    let limitOrder=null;
+    for (const order of this.limitHistory) {
+      if (order.at>t) break;
+      limitOrder=order;
+    }
+    const injs=this.injections.filter(i=>i.simTime<=t).sort((a,b)=>a.simTime-b.simTime);
+    const key=`${this.limitHistory.indexOf(limitOrder)}/${injs.map(i=>i.id).join(',')}`;
+    if (this._dispatchCache?.key!==key) this._dispatchCache={key,...this.solveDispatch(t,limitOrder,injs)};
+    const {limits,plans,holds:plannedHolds,reservations}=this._dispatchCache;
+    const holds=plannedHolds.map(hold=>({...hold}));
+    const svcState={};
+    let online=0, turningCnt=0, completed=0, punctual=0, maxDelay=0;
+    for (const plan of Object.values(plans)) {
+      const {svc,depAct,endAct,readyAt,skipStops,legs}=plan;
+      const st={...plan};
+      Object.defineProperties(st,{
+        legs:{value:legs},
+        trackTimes:{value:plan.trackTimes,configurable:true},
+        crossingTimes:{value:plan.crossingTimes,configurable:true},
+        yardTimes:{value:plan.yardTimes,configurable:true},
+      });
+      if (t < readyAt) st.phase = 'pre';
+      else if (t >= endAct) {
+        st.phase = 'done';
+        completed++;
+        if (endAct - svc.endAbs < 60) punctual++;
+        st.delay = Math.max(0, endAct - svc.endAbs);
+      } else {
+        st.phase = 'run';
+        online++;
+        // 当前区间
+        let seg = null;
+        for (let j = 0; j < 6; j++) {
+          const e1 = st.events[j], e2 = st.events[j + 1];
+          if (t >= e1.arr && t < e1.dep) { seg = { kind: 'dwell', j, km: STATIONS[svc.ev[j].si].km, si: svc.ev[j].si, speed: 0, action:e1.emergency?'紧急停车':e1.controlHeld?'调度扣车':e1.blocked?'限速停车':t<e1.signalHoldUntil?'区间待避':e1.skipped?'信号停车':(e1.recoverySaved>0?'压缩停站·':'')+doorStatus(e1.arr, e1.dep, t), recovering:e1.recoverySaved>0, waitingForTime: !e1.blocked && !e1.controlHeld && (e1.signalHoldUntil===undefined || t>=e1.signalHoldUntil) && e1.arr < e1.arrPlan - .001 && t < e1.dep - 10, doorsClosed: e1.emergency || e1.skipped || t >= e1.dep - MODEL.DOOR_CONFIRM }; break; }
+          if (t >= e1.dep && t < e2.arr) {
+            const leg=legs[j],profile=leg.profile;
+            const motion=motionAt(profile,t-leg.start);
+            const frac=Math.max(0,Math.min(1,(motion.distance-leg.d0)/(leg.d1-leg.d0)));
+            seg = {
+              kind: 'run', j, frac,
+              km: STATIONS[svc.ev[j].si].km + (STATIONS[svc.ev[j + 1].si].km - STATIONS[svc.ev[j].si].km) * frac,
+              si: svc.ev[j].si, nextSi: svc.ev[j + 1].si,
+              speed: motion.speed, action: leg.recovering?'追点·'+motion.action:motion.action, recovering:leg.recovering, feasible: motion.feasible, doorsClosed: true,signalWait:motion.signalWait,
+            };
+            break;
+          }
+        }
+        if (!seg) { // 末站终到前一刻
+          seg = { kind: 'dwell', j: 6, km: STATIONS[svc.ev[6].si].km, si: svc.ev[6].si };
+        }
+        st.seg = seg;
+        if(seg.kind==='run' && skipStops.some(si=>Math.abs(seg.km-STATIONS[si].km)<=MODEL.STATION_ZONE/1000)) seg.action='越站·'+seg.action;
+        // 当前晚点取最近已发生的到发事件；追点后不保留历史最大晚点。
+        st.delay = 0;
+        st.events.forEach((e, idx) => {
+          if (e.arr <= t) st.delay = Math.max(0,e.arr - svc.ev[idx].arr);
+          if (e.dep <= t) st.delay = Math.max(0,e.dep - svc.ev[idx].dep);
+        });
+        if(seg.kind==='run') st.delay=Math.max(st.delay,t-svc.ev[seg.j+1].arr,0);
+        else if(seg.kind==='dwell') st.delay=Math.max(st.delay,t-svc.ev[seg.j].dep,0);
+      }
+      if (st.delay === undefined) st.delay = 0;
+      if (t >= depAct) maxDelay = Math.max(maxDelay, st.delay);
+      svcState[svc.id] = st;
+    }
+
+    // ---- 4. 车底（交路）状态 ----
+    const sets = {};
+    for (let s = 1; s <= CFG.N_SETS; s++) {
+      const arr = this.services.filter(x => x.set === s).sort((a, b) => a.depAbs - b.depAbs);
+      let cur = null, next = null, prev = null;
+      for (let k = 0; k < arr.length; k++) {
+        const a = arr[k], aDep = svcState[a.id].readyAt, aEnd = svcState[a.id].endAct;
+        if (t < aDep) { next = a; prev = k > 0 ? arr[k - 1] : null; break; }
+        if (t < aEnd) { cur = a; prev = k > 0 ? arr[k - 1] : null; next = arr[k + 1] || null; break; }
+        if (k === arr.length - 1) { prev = a; }
+      }
+      let st2;
+      if (cur) st2 = { state: 'run', cur, next };
+      else if (next) {
+        const pe = prev ? svcState[prev.id].endAct : null;
+        if (pe !== null && t >= pe) {
+          turningCnt++;
+          st2 = { state: 'turn', at: prev.ev[6].si, from: prev, to: next, until: svcState[next.id].depAct, since: pe };
+        } else if (pe !== null) {
+          st2 = { state: 'run', cur: prev, next };   // 保护：前序仍未终到
+        } else {
+          st2 = { state: 'idle', next };             // 首车之前
+        }
+      } else {
+        st2 = prev ? { state: 'done', last: prev, since: svcState[prev.id].endAct } : { state: 'idle' };
+      }
+      sets[s] = st2;
+    }
+    // 前夜停放浦东（C6/C7 首班：N067/N068）。⛔ N069 不是前夜停放车——它就是 S001 的返程（同 C1）
+    const spares = ['N067', 'N068'].map(id => {
+      const svc = this.byId[id];
+      const { depAct, endAct } = svcState[svc.id];
+      return { id, depAct, endAct, phase: t < depAct ? 'pre' : (t < endAct ? 'run' : 'done') };
+    });
+
+    // ---- 5. 度假区—浦东区段 两侧股道占用 ----
+    // 侧1 = 下侧线、侧2 = 上侧线。浦东端无渡线 ⇒ **往返同线**：
+    // 下行 S_i 去程用 sideOfDown(i)，其返程 N(68+i) 仍用同一条线（浦东端原地换端，不换线）。
+    const sideInfo = { 1: null, 2: null };
+    const allOcc = [];
+    // 前夜停放两班（N067/N068，浦东始发、去往度假区方向）
+    ['N067', 'N068'].forEach(id => {
+      const k = upSeq(id);
+      allOcc.push({
+        side: sideOfUp(k), from: svcState[id].depAct, to: svcState[id].events[1].arr,
+        svc: id, retSvc: null, dir: '→度假区', phase: 'return', mid: null, depPv: svcState[id].events[0].depPlan,
+      });
+    });
+    for (let i = 1; i <= 66; i++) {
+      const svc = this.byId[`S${String(i).padStart(3, '0')}`];
+      const L1 = sideOfDown(i);
+      const e0 = svcState[svc.id].events[5].dep;       // 进入（度假区发）
+      const a1 = svcState[svc.id].endAct;              // 实际抵浦东
+      allOcc.push({ side: L1, from: e0, to: a1, svc: svc.id, retSvc: upOfDownSeq(i), dir: '→浦东', phase: 'out', i, mid: a1, depPv: a1 });
+      const ret = upOfDownSeq(i);
+      if (ret) {
+        const k = upSeq(ret);
+        const depPv = svcState[ret].depAct;             // 返程发车（浦东端原地换端，仍在同一条线）
+        const e1 = svcState[ret].events[1].arr;          // 实际返抵度假区
+        allOcc.push({ side: sideOfUp(k), from: depPv, to: e1, svc: svc.id, retSvc: ret, dir: '→虹桥', phase: 'ret', i, mid: depPv, depPv });
+      }
+    }
+    for (const o of allOcc) {
+      if (t >= o.from && t < o.to) sideInfo[o.side] = o;
+    }
+    // 下一进入
+    let nextEntry = null;
+    for (let i = 1; i <= 66; i++) {
+      const svc = this.byId[`S${String(i).padStart(3, '0')}`];
+      const e0 = svcState[svc.id].events[5].dep;
+      if (e0 > t) { nextEntry = { svc: svc.id, side: sideOfDown(i), at: e0 }; break; }
+    }
+
+    // ---- 6. 事件日志 ----
+    const evts = [];
+    evts.push({ t: CFG.DAY_START, kind: 'sys', text: '系统启动 · 全线开台，跟踪 132 趟列车' });
+    const activeHolds = [];
+    for (const svc of this.services) {
+      const st = svcState[svc.id];
+      const setLab = svc.overnight ? '前夜停放' : `车底 C${svc.set}`;
+      const startText = svc.dir === 'down'
+        ? (svc.setSeq > 0 ? `${setLab} 折返完成 · ${svc.id} ${STATIONS[0].name}始发` : `${setLab} 出库 · ${svc.id} ${STATIONS[0].name}始发`)
+        : (svc.overnight ? `${svc.id} ${STATIONS[6].name}始发（前夜停放）` : `${setLab} 折返完成 · ${svc.id} ${STATIONS[6].name}始发`);
+      evts.push({ t: st.depAct, kind: 'start', svc: svc.id, text: startText });
+      // 交路链 S_i → N(68+i) 仅对 i ≤ 64 成立 ⇒ 只有 S065/S066 无返程、终到浦东后留驻过夜
+      const isTailDown = svc.dir === 'down' && downSeq(svc.id) >= 65;   // S065–066 无返程交路
+      const isTailUp = svc.dir === 'up' && upSeq(svc.id) >= 128;
+      const endText = svc.dir === 'down'
+        ? (isTailDown ? `${svc.id} 终到${STATIONS[6].name} · 留驻过夜（次日早班备用）` : `${svc.id} 终到${STATIONS[6].name} · 换端待图定发车`)
+        : (isTailUp ? `${svc.id} 终到${STATIONS[0].name} · 末班收车` : `${svc.id} 终到${STATIONS[0].name}`);
+      evts.push({ t: st.endAct, kind: 'end', svc: svc.id, text: endText });
+      for (let j = 1; j < 6; j++) {
+        const e = st.events[j], name = STATIONS[e.si].short;
+        const eventTime=e.skipped?e.dep:e.arr;
+        if (eventTime <= t) evts.push({t:eventTime,kind:e.skipped?'pass':'arrival',svc:svc.id,text:e.skipped?`${svc.id} ${name} 越站通过 · ${[2,4].includes(e.si)?'正线越行':'正线贴站台通过'}`:`${svc.id} ${name} 到达${e.arr < e.arrPlan-.001?' · 提前到站待点':''}`});
+        if (!e.skipped && e.dep <= t) evts.push({ t: e.dep, kind: 'depart', svc: svc.id, text: `${svc.id} ${name} 发车` });
+      }
+      if (svc.dir === 'down') {
+        const i = downSeq(svc.id);
+        const e0 = st.events[5].dep;
+        evts.push({ t: e0, kind: 'single', svc: svc.id, text: `${svc.id} 进入${STATIONS[5].name}—${STATIONS[6].name}区段（侧${sideOfDown(i)}）` });
+      } else {
+        const k = upSeq(svc.id);
+        const e1 = st.events[1].arr;
+        evts.push({ t: e1, kind: 'single', svc: svc.id, text: `${svc.id} 返抵${STATIONS[5].name} · 侧${sideOfUp(k)} 释放` });
+      }
+    }
+    for (const h of holds) {
+      if (t >= (h.begin??h.at-h.w) && t < h.at) activeHolds.push(h);
+      const atName=h.atName==='浦东'?STATIONS[6].name:h.atName==='虹桥'?STATIONS[0].name:h.atName==='度假区'?STATIONS[5].name:h.atName;
+      evts.push({ t: h.begin??h.at-h.w, kind: 'hold', svc: h.svc, text: `区段约束 · ${h.svc} 于${atName}待避 ${fmtOff(h.w)}（等待 ${h.cause} 出清）` });
+    }
+    for (const inj of injs) {
+      const svc = this.byId[inj.svcId];
+      evts.push({ t: inj.simTime, kind: 'delay', svc: inj.svcId, text: `调度指令 · ${inj.svcId} 追加 +${Math.round(inj.sec / 60)}′ 晚点，车底 C${svc.set} 后续接续顺延` });
+    }
+    for(const order of this.limitHistory) if(order.command && order.at<=t) evts.push(order.command);
+    for(const command of this.initialControlEvents) if(command.t<=t) evts.push(command);
+    const unfinished=Object.values(svcState).filter(st=>st.endAct>CFG.DAY_END).length;
+    evts.push({ t: CFG.DAY_END, kind: 'sys', text: unfinished?`图定运营结束 · 限速推演下 ${unfinished} 趟尚未终到`:'运营结束 · 全日 132 趟开行完毕，末班车回场' });
+    evts.sort((a, b) => b.t - a.t || (b.seq||0)-(a.seq||0));
+
+    // ---- 7. KPI ----
+    const gaps = [];
+    let lastDep = null;
+    for (const d of this.down) {
+      const depAct = svcState[d.id].depAct;
+      if (depAct <= t && lastDep !== null) gaps.push(depAct - lastDep);
+      if (depAct <= t) lastDep = depAct;
+    }
+    const kpi = {
+      online, turning: turningCnt, completed, punctual,
+      punctuality: completed ? punctual / completed : null,
+      maxDelay, holds: activeHolds.length, holdsTotal: holds.length,
+      headway: gaps.length ? gaps[gaps.length - 1] : CFG.HEADWAY,
+      headwayMax: gaps.length ? Math.max(...gaps) : CFG.HEADWAY,
+      delayCount: this.services.filter(x => svcState[x.id].delay > 30 && (svcState[x.id].phase === 'run')).length,
+      completedTotal: 132,
+      activeHolds,
+    };
+
+    const state = {
+      t, svcState, svcById: svcState, sets, spares, sideInfo, nextEntry,
+      events: evts, kpi, holds, timeAt: null,sectionLimits:limits,
+      rail: railTelemetry(svcState, sets, t,limits,reservations),
+    };
+    this._cache = state; this._cacheT = t; this._cacheInj = this.injections.length;
+    return state;
+  }
+
+  /* 供 UI 查询某车次在 t 时刻的到达/发车实际时刻 */
+  actualTimes(svcId, t) {
+    const st = this.buildState(t).svcState[svcId];
+    return st ? st.events : null;
+  }
+}
+
+</script>
+<script>
+/* 微信公众号：Guillaume的工作间 */
+/* 画布公共工具与列车运行图。站场配线见 yard.js。 */
+'use strict';
+
+const GRAPH_LIGHT = Object.freeze({
+  bg: '#04070c',
+  plot: '#e4ecee',
+  grid: '#a3b9b8',
+  gridMinor: '#cddadb',
+  axis: '#314c56',
+  dim: '#4f676f',
+  text: '#253c45',
+  down: '#357457',
+  up: '#af4e51',
+  delay: '#c33333',
+  hold: '#8b6500',
+  now: '#ba3030',
+  sel: '#182f99',
+  band: 'rgba(251,191,36,0.045)',
+  bandEdge: 'rgba(251,191,36,0.35)',
+  bandText: '#805d12',
+  single: 'rgba(251,191,36,.4)',
+  border: '#1e3050',
+});
+const GRAPH_DARK = Object.freeze({
+  ...GRAPH_LIGHT, bg: '#100f11', plot: '#100f11',
+  grid: '#465358', gridMinor: '#272e32', axis: '#dce4e2',
+  dim: '#a3b5b9', text: '#eceee9', down: '#8ed49e', up: '#de9295',
+  delay: '#ff6666', hold: '#e8c773', now: '#ff9b61', sel: '#96baff',
+  band: 'rgba(232,199,115,.035)', bandEdge: 'rgba(232,199,115,.4)',
+  bandText: '#d8bc76', single: 'rgba(232,199,115,.4)', border: '#71858c',
+});
+let COL = GRAPH_DARK;
+function setGraphTheme(theme) { COL = theme === 'light' ? GRAPH_LIGHT : GRAPH_DARK; }
+const SET_COLORS = ['rgba(74,222,128,.6)', 'rgba(56,189,248,.6)', 'rgba(250,204,21,.6)', 'rgba(244,114,182,.6)', 'rgba(167,139,250,.6)', 'rgba(251,146,60,.6)'];
+
+function fitCanvas(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h };
+}
+
+function rr(ctx, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/* 列车运行图（时距图） */
+const GRAPH_PAD = { l: 128, t: 30, r: 14, b: 16 };
+const MAXKM = 58.652;
+
+function drawGraph(canvas, state, view, opts) {
+  const { ctx, w, h } = fitCanvas(canvas);
+  const pad = GRAPH_PAD;
+  const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+  const X = t => pad.l + (t - view.t0) / (view.t1 - view.t0) * pw;
+  const Y = km => pad.t + km / MAXKM * ph;
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = COL.plot; ctx.fillRect(0, 0, w, h);
+
+  // ---- 时间网格 ----
+  const span = view.t1 - view.t0;
+  const step = span > 6 * 3600 ? 3600 : span > 3 * 3600 ? 1800 : span > 1.6 * 3600 ? 900 : span > 45 * 60 ? 600 : 300;
+  const minor = step >= 900 ? 300 : 60;
+  ctx.textAlign = 'center'; ctx.font = '10px Consolas, monospace';
+  for (let t = Math.ceil(view.t0 / minor) * minor; t <= view.t1; t += minor) {
+    const x = X(t), major = t % step === 0;
+    ctx.strokeStyle = major ? COL.grid : COL.gridMinor;
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, h - pad.b); ctx.stroke();
+    if (major && span <= 10 * 3600) {
+      ctx.fillStyle = COL.dim;
+      ctx.fillText(fmtHM(t), x, pad.t - 10);
+    }
+  }
+  if (span > 10 * 3600) {
+    for (let t = Math.ceil(view.t0 / 3600) * 3600; t <= view.t1; t += 3600) {
+      ctx.fillStyle = COL.dim; ctx.fillText(fmtHM(t), X(t), pad.t - 10);
+    }
+  }
+
+  // ---- 单线区段带 ----
+  const yA = Y(STATIONS[5].km), yB = Y(STATIONS[6].km);
+  ctx.fillStyle = COL.band;
+  ctx.fillRect(pad.l, yB, pw, yA - yB);
+  ctx.strokeStyle = COL.bandEdge;
+  ctx.setLineDash([5, 5]); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(pad.l, yB); ctx.lineTo(w - pad.r, yB); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = COL.bandText; ctx.textAlign = 'left'; ctx.font = '10px "Microsoft YaHei", sans-serif';
+  ctx.fillText(`单线往返区段 · 两侧线路交替（${STATIONS[5].name} → ${STATIONS[6].name}）`, pad.l + 8, yB + 13);
+
+  // ---- 车站横线 ----
+  for (const s of STATIONS) {
+    const y = Y(s.km);
+    ctx.strokeStyle = s.single ? COL.single : COL.grid;
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+    ctx.fillStyle = COL.axis;
+    ctx.textAlign = 'right'; ctx.font = '11px "Microsoft YaHei", sans-serif';
+    ctx.fillText(s.short, pad.l - 10, y + 4);
+    ctx.fillStyle = COL.dim; ctx.font = '9px Consolas, monospace';
+    ctx.fillText(s.km.toFixed(2) + 'km', pad.l - 10, y + 16);
+  }
+
+  // 曲线只在绘图区内显示，保留左侧站名和顶部时间刻度。
+  ctx.save();ctx.beginPath();ctx.rect(pad.l,pad.t,pw,ph);ctx.clip();
+  // ---- 车底接续线 ----
+  if (opts.chains) {
+    const bySet = {};
+    for (const id in state.svcState) {
+      const st = state.svcState[id];
+      if (!st.svc.set || st.svc.set > CFG.N_SETS) continue;
+      (bySet[st.svc.set] = bySet[st.svc.set] || []).push(st);
+    }
+    ctx.globalAlpha = 0.9;
+    for (const s in bySet) {
+      const arr = bySet[s].sort((a, b) => a.depAct - b.depAct);
+      ctx.strokeStyle = SET_COLORS[(s - 1) % 6]; ctx.lineWidth = 1.1; ctx.setLineDash([3, 3]);
+      for (let k = 0; k + 1 < arr.length; k++) {
+        const a = arr[k], b = arr[k + 1];
+        if (!Number.isFinite(a.endAct) || !Number.isFinite(b.depAct) || a.endAct < view.t0 - 200 || b.depAct > view.t1 + 200) continue;
+        const y = Y(STATIONS[a.svc.ev[6].si].km);
+        ctx.beginPath(); ctx.moveTo(X(a.endAct), y); ctx.lineTo(X(b.depAct), y); ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+
+  // ---- 列车线 ----
+  const hl = opts.hoverSvc, sel = opts.selSvc;
+  for (const id in state.svcState) {
+    const st = state.svcState[id];
+    const svc = st.svc;
+    if (st.endAct < view.t0 - 300 || st.depAct > view.t1 + 300) continue;
+    const pts = [];
+    st.events.forEach((e, j) => {
+      const km = STATIONS[svc.ev[j].si].km;
+      if(Number.isFinite(e.arr)) pts.push([e.arr,km]);
+      if(Number.isFinite(e.dep)) pts.push([e.dep,km]);
+    });
+    const isSel = id === sel, isHover = id === hl;
+    let color = st.delay > 30 ? COL.delay : (svc.dir === 'down' ? COL.down : COL.up);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = isSel ? 2.6 : isHover ? 2.2 : (st.delay > 30 ? 1.9 : 1.35);
+    ctx.globalAlpha = isSel || isHover ? 1 : 0.88;
+    if (isSel) { ctx.shadowColor = color; ctx.shadowBlur = 7; }
+    ctx.beginPath();
+    let started = false;
+    for (const [tt, km] of pts) {
+      const x = X(tt), y = Y(km);
+      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  }
+
+  ctx.restore();
+  // ---- 现在线 ----
+  if (state.t >= view.t0 && state.t <= view.t1) {
+    const x = X(state.t);
+    ctx.strokeStyle = COL.now; ctx.lineWidth = 1.4;
+    ctx.shadowColor = COL.now; ctx.shadowBlur = 6;
+    ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, h - pad.b); ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = COL.now; ctx.textAlign = 'center'; ctx.font = 'bold 10px Consolas, monospace';
+    ctx.fillText(fmtHMS(state.t).slice(0, 5), x, pad.t - 10);
+  }
+
+  ctx.strokeStyle = COL.border; ctx.lineWidth = 1;
+  ctx.strokeRect(pad.l + .5, pad.t + .5, pw - 1, ph - 1);
+}
+
+/* 运行图命中检测 */
+function graphHit(state, view, mx, my, cw, ch) {
+  const pad = GRAPH_PAD;
+  let best = null, bestD = 7;
+  const X = t => pad.l + (t - view.t0) / (view.t1 - view.t0) * (cw - pad.l - pad.r);
+  const Y = km => pad.t + km / MAXKM * (ch - pad.t - pad.b);
+  for (const id in state.svcState) {
+    const st = state.svcState[id];
+    const svc = st.svc;
+    let prev = null;
+    st.events.forEach((e, j) => {
+      const km = STATIONS[svc.ev[j].si].km;
+      if (prev) {
+        const d = segDist(mx, my, X(prev[0]), Y(prev[1]), X(e.arr), Y(km));
+        if (d < bestD) { bestD = d; best = id; }
+      }
+      const d2 = segDist(mx, my, X(e.arr), Y(km), X(e.dep), Y(km));
+      if (d2 < bestD) { bestD = d2; best = id; }
+      prev = [e.dep, km];
+    });
+  }
+  return best;
+}
+
+function segDist(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const L2 = dx * dx + dy * dy;
+  let t = L2 ? ((px - x1) * dx + (py - y1) * dy) / L2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  const qx = x1 + t * dx, qy = y1 + t * dy;
+  return Math.hypot(px - qx, py - qy);
+}
+
+
+</script>
+<script>
+/* 微信公众号：Guillaume的工作间 */
+/* ============================================================
+ * 市域机场线 OCC 调度仿真系统 · 站场图（CTC / 信号平面显示）
+ *  - 依据《上海轨道交通全网配线V2025.26.2》逐站核定配线
+ *  - 显示元素：股道 / 道岔 / 交叉渡线 / 信号机 / 轨道区段占用 /
+ *    进路锁闭（光带）/ 站台 / 车挡 / 区段 / 预留延伸（灰显）
+ *  - 站台与股道对位（核定结论，2026-10-08）：
+ *      虹桥2号  市域场全部站台展开；本线两股折返为运行图仿真约定
+ *      中春路   侧式2座·2线·无配线
+ *      景洪路   侧式2座+越行·4线（外侧到发线 / 内侧正线）
+ *      三林南   双岛式4线（机场线）+ 南站支线预留2线（预留站台，深色）
+ *      康桥东   同景洪路
+ *      度假区   侧式2座·2线·东侧渡线（单线往返区段起点）
+ *      浦东1号2号 岛式站台·两股站台线＋两股外侧越行线·站台原地换端
+ *  - 仿真约定：单线区段侧别——侧1=下侧线、侧2=上侧线（仅显示约定，不影响行车间隔）
+ * ============================================================ */
+'use strict';
+
+/* ---------- 布局常量（虚拟坐标系；y 轴：负=北/上行侧，正=南） ---------- */
+const YG = {
+  yDown: -9, yUp: 9,             // 正线（下行在上侧、上行在下侧）
+  yPlt4D: -22, yPlt4U: 22,       // 到发线与正线靠近显示
+  barH: 8,                       // 站台条厚
+  sideY: 15.5,                   // 简单站 侧式站台中心（±）
+  sideY4: 29,                    // 4 线站 侧式站台中心（±）
+  slnIslD: -19.5, slnIslU: 19.5, // 三林南 岛式站台中心（正线 ±9 与支线到发线 ±30 之间）
+  slnBrD: -30, slnBrU: 30,       // 三林南 支线预留到发线（南站支线，东端接正线）
+  hqLane: 9,                     // 虹桥仿真到发径路落在中间两股贯通线
+};
+
+/* ---------- 车站静态数据（配线核定结果） ---------- */
+const YS = [
+  {
+    code: 'HQ2', englishName: 'Hongqiao Airport Terminal 2', name: '虹桥2号航站楼', short: '虹桥2号航站楼', km: 0.000, kind: 'termH', halfW: 370,
+    form: '虹桥2号航站楼（市域场完整站台展开）', plat: '参考图中的5处站台全部显示 · 本线仿真占用两股道',
+    conf: '四股贯通线＋外侧绕行股道；横向展开为北左南右、西下东上。北端跨四股交叉连接，南端中间交叉渡线＋外侧单渡线与交叉渡线；站台股道端部无车挡',
+    note: '站台侧按用户指定从东向西标为1—9。中间两股的列车分配沿用本地20分钟折返运行图模型，实际运营分配未核实。灰色股道及北端连接不参与本线运行推演；站南出入段及线路立交不在本屏展开。',
+    src: '本地《上海大都市圈城际市域铁路配线图v1.3.0》第1页虹桥市域场；全网配线V2025.26.2交叉参考',
+  },
+  {
+    code: 'ZCR', englishName: 'Zhongchun Road', name: '中春路', short: '中春路', km: 5.200, kind: 'simple', halfW: 120,
+    form: '地面二层侧式站', plat: '侧式站台 ×2 · 2 线',
+    conf: '无配线（区间直线通过）',
+    note: '换乘 9 号线（地下）',
+    src: '环评20180910582-BP·配线图V2025.26.2 实测',
+  },
+  {
+    code: 'JHR', englishName: 'Jinghong Road', name: '景洪路', short: '景洪路', km: 19.890, kind: 'pass4', halfW: 227,
+    form: '地下四层侧式站', plat: '侧式站台 ×2 · 4 线（2 正线贯通 + 2 到发线）',
+    conf: '正线直股贯通；到发线外靠站台，两端道岔接发；站西侧为单渡线（展开图中由下股左端接上股右端），不是交叉渡线',
+    note: '换乘 15 号线 · 快车越行能力预留（现状站站停，停站车走到发线）',
+    src: '本地《上海大都市圈城际市域铁路配线图v1.3.0》第1页，2026-10-14重新核对；全网配线V2025.26.2交叉核对',
+  },
+  {
+    code: 'SSL', englishName: 'South Sanlin', name: '三林南', short: '三林南', km: 24.880, kind: 'sln4', halfW: 236,
+    form: '地下三层车站（环评口径：两岛+两侧）', plat: '岛式站台 ×2（两岛）· 4 线',
+    conf: '正线贯通且紧邻岛式站台；外侧2线为南站支线预留到发线，东端接正线、西端往上海南站；站东侧为单渡线（展开图中由上股左端接下股右端），不是交叉渡线',
+    note: '换乘 19 号线（在建，东侧南北穿越）· 邻：三林南主变电站',
+    src: '本地《上海大都市圈城际市域铁路配线图v1.3.0》第1页，2026-10-14重新核对；全网配线V2025.26.2交叉核对',
+  },
+  {
+    code: 'EKQ', englishName: 'East Kangqiao', name: '康桥东', short: '康桥东', km: 37.400, kind: 'pass4', halfW: 227,
+    form: '地下二层侧式站', plat: '侧式站台 ×2 · 4 线（2 正线贯通 + 2 到发线）',
+    conf: '正线直股贯通；到发线外靠站台，两端道岔接发；站东侧为单渡线（展开图中由下股左端接上股右端），不是交叉渡线',
+    note: '换乘 21 号线（在建，「康桥东(张江)」站西侧南北穿越）',
+    src: '本地《上海大都市圈城际市域铁路配线图v1.3.0》第1页，2026-10-14重新核对；全网配线V2025.26.2交叉核对',
+  },
+  {
+    code: 'SIR', englishName: 'Shanghai International Resort', name: '上海国际旅游度假区', short: '上海国际旅游度假区', km: 43.630, kind: 'djq', halfW: 120,
+    form: '地下二层侧式站', plat: '侧式站台 ×2 · 2 线',
+    conf: '东侧渡线（交叉渡线）· 单线往返区段起点（度假区→浦东，两侧交替运用）',
+    note: '图定折返不在此站 · 本线车辆基地：申昆路（闵行）/ 下盐路＋上海东动车所（浦东，后通段）',
+    src: '环评20180910582-BP·配线图V2025.26.2 实测（东侧渡线连接两线）',
+  },
+  {
+    code: 'P12', englishName: 'Pudong Airport Terminal 1&2', name: '浦东1号2号航站楼', short: '浦东1号2号航站楼', km: 58.652, kind: 'termP', halfW: 155,
+    form: '地下二层车站（图定临时终点）', plat: '岛式站台 ×1 · 4 线（2 站台股道＋2 外侧越行线）',
+    conf: '外侧越行线两端各回接同侧股道；图定列车走站台股道、原地换端，不跨线；南端临时车挡按全网配线V2025.26.2图示',
+    note: '越行线完整显示，现有站站停运行图不生成越行列车；后通段灰显。换乘2号线 / 磁浮 / 陆侧捷运。',
+    src: '本地市域配线图v1.3.0第1页＋全网配线V2025.26.2第1页，2026-10-14核对外侧越行线及两端接轨',
+  },
+];
+/* 每站索引 */
+const YARD_TRANSFERS = [['2','10','DZ','JM'],['9'],['15','19'],['19'],['21'],[],['2','cf']];
+YS.forEach((s, i) => { s.idx = i; s.transfers = YARD_TRANSFERS[i]; });
+
+/* 渡线按原图逐站定义，禁止将所有渡线统一画成 X。
+ * 依据：本地市域配线图v1.3.0第1页 + 全网配线V2025.26.2第1页。
+ * 方向指展开图的几何端点，不表示单向行车限制。
+ */
+// 所有斜向连接使用相同的横纵比例；不是实测道岔角度。
+const TURNOUT_RUN = 2;
+const YARD_METRE_SCALE=.5,PLATFORM_WIDTH=MODEL.PLATFORM_LENGTH*YARD_METRE_SCALE,ARRIVAL_HALF_WIDTH=MODEL.ARRIVAL_LENGTH*YARD_METRE_SCALE/2;
+const PASSING_TRACK=Object.freeze({platformEnd:ARRIVAL_HALF_WIDTH,platformWidth:PLATFORM_WIDTH,mainY:9,sidingY:22,
+  ramp:(22-9)*TURNOUT_RUN});
+const PVG12_FIELD=Object.freeze({mainTracks:[-9,9],bypassTracks:[-22,22],bufferX:150,
+  bypass:Object.freeze({platformEnd:ARRIVAL_HALF_WIDTH,mainY:9,sidingY:22,ramp:(22-9)*TURNOUT_RUN})});
+const HQ_FIELD = Object.freeze({
+  // 原图逆时针横向展开：北左南右、西下东上；数组仍按西→东排列。
+  tracks: [45,27,9,-9,-27],
+  throughTracks: [27,9,-9,-27],
+  platforms: [36,18,0,-18,-36],
+  sidingStart: -ARRIVAL_HALF_WIDTH, sidingEnd: ARRIVAL_HALF_WIDTH, sidingY: 45, adjacentY: 27,
+  north: [[-340,27,-304,9],[-340,-27,-304,-9],
+    [-268,9,-232,-9],[-268,-9,-232,9],
+    [-196,9,-160,27],[-196,-9,-160,-27]],
+  south: [[160,27,196,9],
+    [232,9,268,-9],[232,-9,268,9],
+    [304,9,340,27],[304,-9,340,-27],[304,-27,340,-9]],
+});
+const YARD_CROSSOVERS = Object.freeze({
+  0: { type: 'scissors', end: 'east', x0: 232, x1: 268, y0: -9, y1: 9 },
+  2: { type: 'single', end: 'west', x0: -213, x1: -177, y0: 9, y1: -9 },
+  3: { type: 'single', end: 'east', x0: 186, x1: 222, y0: -9, y1: 9 },
+  4: { type: 'single', end: 'east', x0: 177, x1: 213, y0: 9, y1: -9 },
+  5: { type: 'scissors', end: 'east', x0: 109, x1: 145, y0: -9, y1: 9 },
+});
+
+function hongqiaoTrackSegments() {
+  const f = HQ_FIELD, hw = YS[0].halfW, ramp = Math.abs(f.adjacentY-f.sidingY)*TURNOUT_RUN;
+  return [...f.throughTracks.map(y => [-hw,y,hw,y]),
+    [f.sidingStart-ramp,f.adjacentY,f.sidingStart,f.sidingY],
+    [f.sidingStart,f.sidingY,f.sidingEnd,f.sidingY],
+    [f.sidingEnd,f.sidingY,f.sidingEnd+ramp,f.adjacentY], ...f.north, ...f.south];
+}
+
+function passingTrackSegments(dir,p=PASSING_TRACK) {
+  const sign=dir==='down'?-1:1,e=p.platformEnd;
+  return [[-e - p.ramp, sign * p.mainY, -e, sign * p.sidingY],
+    [-e, sign * p.sidingY, e, sign * p.sidingY],
+    [e, sign * p.sidingY, e + p.ramp, sign * p.mainY]];
+}
+
+// PVG12停站车走岛式站台两侧；外侧两线仅绕行，不改变停站/折返径路。
+function pvg12TrackSegments() {
+  return [...PVG12_FIELD.mainTracks.map(y=>[-YS[6].halfW,y,PVG12_FIELD.bufferX,y]),
+    ...passingTrackSegments('down',PVG12_FIELD.bypass),...passingTrackSegments('up',PVG12_FIELD.bypass)];
+}
+
+function crossoverSegments(si) {
+  const c = YARD_CROSSOVERS[si];
+  if (!c) return [];
+  const out = [[c.x0, c.y0, c.x1, c.y1]];
+  if (c.type === 'scissors') out.push([c.x0, c.y1, c.x1, c.y0]);
+  return out;
+}
+
+/* ---------- 布局计算（站距按 √km 缩放，区间展开以便辨认500米分格） ---------- */
+const YGEO = (() => {
+  const gapW = d => 2 * (46 + 46 * Math.sqrt(d));
+  const cx = [];
+  for (let i = 0; i < YS.length; i++) {
+    if (i === 0) cx.push(YS[0].halfW + 40);
+    else cx.push(cx[i - 1] + YS[i - 1].halfW + gapW(YS[i].km - YS[i - 1].km) + YS[i].halfW);
+  }
+  const total = cx[cx.length - 1] + YS[YS.length - 1].halfW + 280;   // 右侧留后通段延伸
+  return { cx, total, gapW };
+})();
+
+/* km → 虚拟 x（分段线性，以车站中心为锚点） */
+function stationExtent(si,east) {
+  const c=YARD_CROSSOVERS[si];
+  return Math.max(YS[si].halfW,c?(east?c.x1+12:-c.x0+12):0);
+}
+function stationOffsetX(si,metres) {
+  const sign=metres>=0?1:-1,d=Math.abs(metres),half=MODEL.ARRIVAL_LENGTH/2;
+  if(d<=half) return metres*YARD_METRE_SCALE;
+  return sign*(ARRIVAL_HALF_WIDTH+(stationExtent(si,sign>0)-ARRIVAL_HALF_WIDTH)*(d-half)/(MODEL.STATION_ZONE-half));
+}
+function yardEntrySignalX(si,dir) {
+  const sign=dir==='down'?1:-1;
+  return YGEO.cx[si]-sign*(stationExtent(si,sign<0)+12);
+}
+function kmToX(km) {
+  const cx = YGEO.cx;
+  if (km <= YS[0].km) return cx[0];
+  for (let i = 0; i < YS.length - 1; i++) {
+    if (km <= YS[i + 1].km) {
+      // 中央400m到发线采用统一米制比例，200m站台居中；咽喉与区间另行压缩。
+      const a = YS[i].km, b = YS[i + 1].km, z = MODEL.STATION_ZONE / 1000;
+      const east=stationExtent(i,true),west=stationExtent(i+1,false);
+      if (km < a + z) return cx[i] + stationOffsetX(i,(km-a)*1000);
+      if (km > b - z) return cx[i + 1] + stationOffsetX(i+1,(km-b)*1000);
+      return cx[i] + east + (cx[i + 1] - west - cx[i] - east) * (km - a - z) / (b - a - 2 * z);
+    }
+  }
+  return cx[cx.length - 1];
+}
+
+/* 某 x 属于哪个站场区间（不在站内返回 -1） */
+function zoneOf(x) {
+  for (let i = 0; i < YS.length; i++) {
+    if (Math.abs(x - YGEO.cx[i]) <= YS[i].halfW) return i;
+  }
+  return -1;
+}
+
+/* ---------- 站内股道径路（列车走行 & 进路光带共用） ----------
+ * side 仅在单线区段（度假区起）有意义
+ * ------------------------------------------------------------ */
+function laneYAt(stIdx, dir, x, side,skipStops=[]) {
+  const S = YS[stIdx], cx = YGEO.cx[stIdx], hw = S.halfW, k = S.kind;
+  const yD = YG.yDown, yU = YG.yUp;
+  if (k === 'pass4') {
+    // 显示、列车位置与光带共用到发线几何，防止只改底图造成脱轨。
+    const yMain = dir === 'down' ? yD : yU;
+    if(skipStops.includes(stIdx)) return yMain;
+    for (const [a, b, c, d] of passingTrackSegments(dir)) {
+      if (x - cx >= a && x - cx <= c) return b + (d - b) * (x - cx - a) / (c - a);
+    }
+    return yMain;
+  }
+  if (k === 'sln4') {
+    // 三林南：岛式站台紧贴正线，停站列车走正线（不做侧线过渡）
+    return dir === 'down' ? yD : yU;
+  }
+  if (k === 'termH') {
+    // 图定模型交替使用中间两股（±9）；南端中间渡线与背景拓扑共用端点。
+    const xw0 = cx + YARD_CROSSOVERS[0].x0, xw1 = cx + YARD_CROSSOVERS[0].x1;
+    const yh = YG.hqLane;
+    if (x >= xw1) return dir === 'down' ? yD : yU;
+    if (dir === 'down') {                              // 出发（向东）
+      if (side === 2) {                                // 自发 +7 的车次：东行经渡线转 -7
+        if (x <= xw0) return yh;
+        if (x >= xw1) return -yh;
+        return yh + (-2 * yh) * (x - xw0) / (xw1 - xw0);
+      }
+      return -yh;
+    }
+    if (side === 1) {                                  // 到达 -7 的车次：西行经渡线 +7→-7
+      if (x >= xw1) return yh;
+      if (x <= xw0) return -yh;
+      return yh + (-2 * yh) * (xw1 - x) / (xw1 - xw0);
+    }
+    return yh;                                         // 到达 +7：直进
+  }
+  // 度假区—浦东区段：**两条单线双向线**——每条线只承担一个往返（去程东行、返程西行分别落在不同线），
+  // 由度假区东侧渡线完成"进线/出线"，从而同一条线上不会同时出现对向列车。
+  if (k === 'djq') {
+    const xa = cx + YARD_CROSSOVERS[5].x0, xb = cx + YARD_CROSSOVERS[5].x1;
+    const yMain = dir === 'down' ? yD : yU;            // 西端：站内正线（下行走上股、上行走下股）
+    const yLine = side === 1 ? yD : yU;                // 东端：区段线（按本车次侧别）
+    if (x <= xa) return yMain;
+    if (x >= xb) return yLine;
+    return yMain + (yLine - yMain) * (x - xa) / (xb - xa);
+  }
+  if (k === 'termP') {
+    // 浦东终端：车停在**到达股道**原地换端，出站后仍走同一条线（往返同线、不换线）
+    // ⇒ 上下行在浦东端取同一股道值，避免"发车瞬间跳到对侧股道再过渡回来"。
+    return side === 1 ? yD : yU;
+  }
+  return dir === 'down' ? yD : yU;
+}
+/* 组合径路：段内按站点上下文逐段取股道 */
+function pathYAt(x, dir, side, fromSi, toSi,skipStops=[]) {
+  const z = zoneOf(x);
+  if (z >= 0) return laneYAt(z, dir, x, side,skipStops);
+  // 单线区段（度假区→浦东）：按侧别（含东侧渡线窗口）
+  if (x > YGEO.cx[5] + YS[5].halfW && x < YGEO.cx[6] - YS[6].halfW) return laneYAt(5, dir, x, side);
+  // 区间：接近 toSi 站端（站外 48 内）时仍按 toSi 上下文
+  if (Math.abs(x - YGEO.cx[toSi]) <= YS[toSi].halfW + 48) return laneYAt(toSi, dir, x, side,skipStops);
+  if (Math.abs(x - YGEO.cx[fromSi]) <= YS[fromSi].halfW + 8) return laneYAt(fromSi, dir, x, side,skipStops);
+  return dir === 'down' ? YG.yDown : YG.yUp;
+}
+
+/* 该车底是否已"转交"给后续车次（折返中 / 已开下班 / 全日收车）；
+ * 若是，则本车次不再以「终到留驻」形态画在股道上，避免与已发车的后续车次在同一位置重叠。 */
+function setMovedOn(state, svc, id) {
+  const sst = svc.set ? state.sets[svc.set] : null;
+  if (!sst) return false;
+  if (sst.state === 'turn') return !!(sst.from && sst.from.id === id);
+  if (sst.state === 'run') return !!(sst.cur && sst.cur.id !== id);
+  if (sst.state === 'done') return !!(sst.last && sst.last.id !== id);
+  return false;
+}
+
+/* ---------- 列车布点 ---------- */
+function trainKmToX(km,nextSi,dir) {
+  const x=kmToX(km);
+  if(!Number.isInteger(nextSi)) return x;
+  const sign=dir==='down'?1:-1,d=sign*(YS[nextSi].km-km),stop=MODEL.SIGNAL_STOP_OFFSET/1000;
+  const stopX=kmToX(YS[nextSi].km-sign*stop),desired=yardEntrySignalX(nextSi,dir)-sign*12;
+  const padding=Math.max(0,sign*(stopX-desired));
+  if(!padding || d<=0) return x;
+  // 物理里程仍由引擎决定；压缩配线在信号灯前留出车头可辨认的间距。
+  // 平滑覆盖足够长的接近段，避免停稳/放行时跳位置或显示倒退。
+  const span=MODEL.SKIP_APPROACH-stop,slope=Math.abs(kmToX(YS[nextSi].km-sign*MODEL.SKIP_APPROACH)-stopX)/span;
+  const radius=stop+Math.max(span,2*padding/Math.max(slope,1e-6));
+  const weight=d>=stop?Math.max(0,(radius-d)/(radius-stop)):d/stop;
+  return x-sign*padding*weight;
+}
+function yardPlacements(state, t) {
+  const out = [];
+  const cx = YGEO.cx;
+  const hqSideD = j => (j % 2 === 0) ? 1 : 2;   // 下行 S_j 的虹桥折返股道（-7=1 / +7=2）
+  const hqSideU = k => (k % 2 === 1) ? 1 : 2;   // 上行 N_k 的虹桥折返股道
+  for (const id in state.svcState) {
+    const st = state.svcState[id];
+    const svc = st.svc;
+    let side = 1;
+    if (svc.dir === 'down') side = sideOfDown(downSeq(id));
+    else side = sideOfUp(upSeq(id));
+
+    if (st.phase === 'run') {
+      const seg = st.seg;
+      const x = seg.kind==='run'?trainKmToX(seg.km,seg.nextSi,svc.dir):kmToX(seg.km);
+      const fromSi = seg.si;
+      // 虹桥站内按折返股道（-7/+7 交替），其余按区段侧别
+      let laneSide = side;
+      if (seg.si === 0 || seg.nextSi === 0) laneSide = svc.dir === 'down' ? hqSideD(downSeq(id)) : hqSideU(upSeq(id));
+      const y = pathYAt(x, svc.dir, laneSide, fromSi, seg.kind === 'run' ? seg.nextSi : seg.si,st.skipStops||[]);
+      let hold = null;
+      const h = (state.holds || []).find(h => h.svc === id && t < h.at && t >= (h.begin??h.at-h.w));
+      if (h) hold = h;
+      out.push({
+        id, kind: seg.kind === 'dwell' ? 'dwell' : 'run', x, y, dir: svc.dir, side,
+        delay: st.delay, svc, fromSi, toSi: seg.kind === 'run' ? seg.nextSi : seg.si, km: seg.km, hold, routeSide: laneSide,skipStops:st.skipStops||[],
+      });
+    } else if (st.phase === 'pre' && st.originEntry<=t) {
+      // 始发端停放显示：① 前夜停放浦东的 C6/C7（N067/N068，开台即在浦东站台）；② 虹桥出库（起飞前 10 min）
+      // 其余待发由两端折返监视（turn）覆盖，避免同一物理列车重复显示
+      const sst = svc.set ? state.sets[svc.set] : null;
+      if (!sst || sst.state === 'idle') {
+        const si = svc.dir === 'down' ? 0 : 6;
+        const x = si === 0 ? cx[0] : cx[6];
+        let y;
+        if (si === 0) y = hqSideD(downSeq(id)) === 1 ? -YG.hqLane : YG.hqLane;
+        else y = (side === 1 ? YG.yDown : YG.yUp);
+        out.push({ id, kind: 'pre', x, y, dir: svc.dir, side, delay: 0, svc, fromSi: si, toSi: si, until: st.depAct, night: !!svc.overnight });
+      }
+    } else if (st.phase === 'done' && !setMovedOn(state, svc, id)
+      // 终到留驻：S065/S066 无返程 ⇒ 浦东端留驻过夜（显示 10 min）；其余车次折返，仅留 90 s
+      && (svc.dir === 'down' && downSeq(id) >= 65 || st.endAct + 90 > t)) {
+      // 终到后短暂留驻（末班留驻过夜显示 10 min，其余 90 s）
+      const si = svc.ev[6].si;
+      const x = si === 6 ? cx[6] : cx[0];
+      let y;
+      if (si === 6) y = side === 1 ? YG.yDown : YG.yUp;
+      else y = hqSideU(upSeq(id)) === 1 ? -YG.hqLane : YG.hqLane;
+      out.push({ id, kind: 'parked', x, y, dir: svc.dir, side, delay: st.delay, svc, fromSi: si, toSi: si });
+    }
+  }
+  // 折返中的车：**不离开线路**——停在它到达的那条股道上（原地换端），样式与在途车一致；
+  // 同时最多两列在浦东（间隔 15′、停留 21′），侧别交替 ⇒ 分占两条股道，互不干扰
+  for (let s = 1; s <= CFG.N_SETS; s++) {
+    const sst = state.sets[s];
+    if (!sst || sst.state !== 'turn') continue;
+    const arr = sst.from;                 // 到达车次（浦东=Sxxx / 虹桥=Nxxx）
+    const dep = sst.to;                   // 将开出的车次
+    const at = sst.at;
+    let y, side;
+    if (at === 0) {
+      side = hqSideU(upSeq(arr.id));                       // 虹桥：到达股道（= 将发车股道）
+      y = side === 1 ? -YG.hqLane : YG.hqLane;
+    } else {
+      side = sideOfDown(downSeq(arr.id));                  // 浦东：到达股道
+      y = side === 1 ? YG.yDown : YG.yUp;
+    }
+    out.push({
+      id: arr.id, kind: 'turn',
+      x: at === 0 ? cx[0] : cx[6], y,
+      dir: arr.dir, side, delay: 0, svc: arr,
+      fromSi: at, toSi: at, until: sst.until, since: sst.since,
+      turn: { at, set: s, from: arr.id, to: dep.id },
+    });
+  }
+  // 同股道上的待发/留驻多列车：按发车先后前后错开停靠（避免图形重叠）
+  const parkG = {};
+  for (const p of out) {
+    if (p.kind !== 'pre' && p.kind !== 'parked') continue;
+    const key = p.fromSi + '|' + p.y.toFixed(0);
+    (parkG[key] = parkG[key] || []).push(p);
+  }
+  Object.values(parkG).forEach(g => {
+    if (g.length < 2) return;
+    g.sort((a, b) => (a.until || 0) - (b.until || 0));
+    g.forEach((p, i) => { p.x += (i - (g.length - 1) / 2) * 100; });
+  });
+
+  return out;
+}
+
+
+/* 微信公众号：Guillaume的工作间 */
+/* 平面联锁式HMI。颜色、编号、区段长度为仿真显示约定。 */
+'use strict';
+const HMI_DARK = Object.freeze({
+  labelFill: '#a6ef88',
+  bg: '#100f11',
+  track: '#709bc8',
+  reserved: '#414751',
+  route: '#f0f0f0',
+  occupied: '#ff2424',
+  label: '#d34c24',
+  name: '#f0f0ed',
+  dim: '#a3a8ac',
+  proceed: '#a6ef88',
+  caution: '#ecea82',
+  tick: '#b7c1c7',
+  block: '#707a83',
+  pole: '#b2b4b4',
+  signalYellow: '#ffed38',
+  lampOff: '#121212',
+  signalRed: '#fb2424',
+  signalGreen: '#36ed4c',
+  lampBorder: '#979d9d',
+  signalName: '#a0a6a6',
+  leader: '#8c9090',
+  parked: '#bdcfa8',
+  arrow: '#f0f1ed',
+  selected: '#fff',
+  detail: '#e0e4d7',
+  train: '#f3f2e8',
+  divider: '#62696d',
+  platformIdle: '#161616',
+  platform: '#323535',
+  platformIdleBorder: '#555',
+  platformBorder: '#a2a5a5',
+  platformText: '#c0c5c5',
+  buffer: '#a1a7aa',
+  orientation: '#879099',
+  future: '#626972',
+  code: '#b9bfbe',
+  statusBorder: '#e0e4dc',
+  frame: '#34383b',
+  heading: '#e8e8e4',
+  routeLamp: '#a1ef87',
+  occupiedLamp: '#ff5850',
+  statusOff: '#000',
+  statusOffBorder: '#b1b7b9',
+  statusText: '#d5d7d4'
+});
+const HMI_LIGHT = Object.freeze({
+  ...HMI_DARK,
+  bg: '#e4ecee',
+  track: '#527f9d',
+  reserved: '#afbec4',
+  route: '#26785b',
+  occupied: '#c52828',
+  label: '#a23f23',
+  name: '#253c45',
+  dim: '#4f676f',
+  proceed: '#357457',
+  caution: '#a47a00',
+  labelFill: '#b6e99b',
+  tick: '#657e88',
+  block: '#607780',
+  pole: '#607780',
+  signalYellow: '#a47a00',
+  lampOff: '#e4ecee',
+  signalRed: '#c52828',
+  signalGreen: '#278345',
+  lampBorder: '#687e83',
+  signalName: '#526b75',
+  leader: '#7b9298',
+  parked: '#d2ddc9',
+  arrow: '#506c76',
+  selected: '#153f83',
+  detail: '#314c56',
+  train: '#294854',
+  divider: '#9bb0b5',
+  platformIdle: '#e0e7e9',
+  platform: '#d0dddf',
+  platformIdleBorder: '#a9b9bd',
+  platformBorder: '#718a91',
+  platformText: '#405e68',
+  buffer: '#607981',
+  orientation: '#607780',
+  future: '#80949b',
+  code: '#526b75',
+  statusBorder: '#617980',
+  frame: '#a3b9b8',
+  heading: '#253c45',
+  routeLamp: '#357457',
+  occupiedLamp: '#c33333',
+  statusOff: '#e4ecee',
+  statusOffBorder: '#71878e',
+  statusText: '#314c56'
+});
+let HMI = HMI_DARK;
+function setYardTheme(theme) { HMI = theme === 'light' ? HMI_LIGHT : HMI_DARK; }
+
+
+function yardPanels(w,h,station=0) {
+  const topHeight=(h-29)/2;
+  const cut=(YGEO.cx[3]+YGEO.cx[4])/2;
+  const si=Number.isInteger(station) && station>=0 && station<YS.length?station:0;
+  return {overview:{x0:0,x1:cut,top:0,height:topHeight},
+    detail:{station:si,x0:YGEO.cx[si]-420,x1:YGEO.cx[si]+420,top:topHeight+1,height:h-1-topHeight}};
+}
+
+function yardPaneProjection(w,pane,view) {
+  // 局部图按宽度确定横纵比例，避免股道被高度过度拉开。
+  const boost=pane.station===0?1.25:1;
+  const baseScale=Math.min(2.2,(w-80)/(pane.x1-pane.x0));
+  const scale=baseScale;
+  const X=x=>w/2+(x-(pane.x0+pane.x1)/2)*scale*view.zoom+view.px;
+  const sy=Math.min(2.8,Math.max(1.6,baseScale*1.9),(pane.height-80)/130)*boost*view.zoom;
+  const oy=pane.top+pane.height*.54+view.py;
+  return {X,Y:y=>oy+y*sy,sy,oy};
+}
+
+/* 上屏按可视宽度容纳默认站序；保留全线底图供平移查看。 */
+function yardOperatingProjection(w,pane,view) {
+  const cut=(YGEO.cx[3]+YGEO.cx[4])/2;
+  const scale=1.5*(w-60)/Math.max(cut,YGEO.total-cut);
+  const sy=Math.max(1.1,Math.min(2.5,(pane.height-70)/135))*view.zoom;
+  const oy=pane.top+pane.height*.54+view.py;
+  return {X:x=>30+(x-pane.x0)*scale*view.zoom+view.px,Y:y=>oy+y*sy,sy,oy};
+}
+
+const YARD_TURNOUTS = YS.map((S, si) => {
+  const cx = YGEO.cx[si];
+  let segments = S.kind==='termH'?hongqiaoTrackSegments():S.kind==='termP'?pvg12TrackSegments():S.kind==='pass4'?[...passingTrackSegments('down'),...passingTrackSegments('up')]:S.kind==='sln4'?[-1,1].map(sign=>[ARRIVAL_HALF_WIDTH,sign*30,ARRIVAL_HALF_WIDTH+21*TURNOUT_RUN,sign*9]):[];
+  if (si !== 0) segments = segments.concat(crossoverSegments(si));
+  const points = [];
+  for (const [a,b,c,d] of segments.filter(s=>s[1]!==s[3])) for (const [x,y,tx,ty] of [[a,b,c,d],[c,d,a,b]]) {
+    // 侧线折角没有直向分支，排除端点。
+    if ((['pass4','termP'].includes(S.kind)&&Math.abs(y)===22)||(S.kind==='termH'&&y===45)||(S.kind==='sln4'&&Math.abs(y)===30)) continue;
+    points.push({si,x:cx+x,y,tx:cx+tx,ty});
+  }
+  // 虹桥先编号南端咽喉，便于查看模拟接发车道岔。其余按图上坐标编号。
+  const prefix = String(si + 1).padStart(2, '0');
+  [...points].sort((a,b)=>(si===0 ? Number(a.x<cx)-Number(b.x<cx) : 0) || a.x-b.x || a.y-b.y).forEach((p,i)=>{
+    p.id = prefix + '-' + String(i + 1).padStart(2, '0');
+  });
+  return points;
+});
+
+function yardTurnoutStates(state,si) {
+  const S = YS[si], cx = YGEO.cx[si];
+  const routes = (state?.rail.routes || []).filter(r=>r.si===si && r.locked);
+  return YARD_TURNOUTS[si].map(p=>{
+    const probe = p.x + (p.tx-p.x)*.2, branch = p.y + (p.ty-p.y)*.2;
+    const selected = routes.filter(r=>{
+      const sign = r.dir==='down'?1:-1, entry = r.kind==='entry';
+      const from = entry?yardEntrySignalX(si,r.dir):cx, to = entry?cx:cx+sign*(S.halfW+(si===5?45:12));
+      return probe>=Math.min(from,to) && probe<=Math.max(from,to) &&
+        Math.abs(pathYAt(p.x,r.dir,r.side,si,si,r.skipStops||[])-p.y)<.1;
+    });
+    const reverse = selected.some(r=>Math.abs(pathYAt(probe,r.dir,r.side,si,si,r.skipStops||[])-branch)<.1);
+    return {...p,reverse,locked:selected.length>0};
+  });
+}
+function drawTurnoutBlades(ctx,turnouts,X,Y) {
+  for(const p of turnouts) {
+    const x=X(p.x),y=Y(p.y),dx=X(p.tx)-x,dy=Y(p.ty)-y;
+    const length=Math.hypot(dx,dy),reach=Math.min(12,length*.38);
+    if(reach<3) continue;
+    const stroke=(vx,vy,color,width,start,end)=>{
+      ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();
+      ctx.moveTo(x+vx*start,y+vy*start);ctx.lineTo(x+vx*end,y+vy*end);ctx.stroke();
+    };
+    // 未选支路断开；选中尖轨连续，锁闭时采用进路颜色。
+    const straight=[Math.sign(dx),0],branch=[dx/length,dy/length];
+    const off=p.reverse?straight:branch,on=p.reverse?branch:straight;
+    stroke(...off,HMI.bg,7,2,reach);
+    stroke(...on,p.locked?HMI.route:HMI.track,3,0,reach+1);
+  }
+}
+
+function drawTurnoutNumbers(ctx,turnouts,X,Y) {
+  if (Y(9)-Y(-9)<34) return;
+  ctx.font = '10px Consolas, monospace';
+  ctx.textAlign = 'center';
+  const labels = [];
+  for (const p of turnouts) {
+    const x = X(p.x), sign = p.y < 0 ? -1 : 1;
+    const base = Y(p.y) + (sign < 0 ? -16 : 23);
+    const y = [base,base+sign*11].find(line=>
+      labels.every(label=>Math.abs(label.x-x)>=32 || Math.abs(label.y-line)>=11));
+    if (y === undefined) continue;
+    labels.push({x,y});
+    ctx.fillStyle = p.locked ? HMI.route : HMI.dim;
+    ctx.fillText(p.id,x,y);
+  }
+}
+
+function yardSignalHeads(signal) {
+  const {si, dir, kind, lane, side, bypass, aspect} = signal;
+  const entry = kind === 'entry', sign = dir === 'down' ? 1 : -1;
+  const x = entry ? yardEntrySignalX(si, dir) : YGEO.cx[si] + sign * (ARRIVAL_HALF_WIDTH - 3);
+  const twoTracks = si === 0 && !entry || si === 5 && entry && dir === 'up' || si === 6;
+  const selected = si === 5 && entry ? side : lane;
+  const sides = twoTracks ? [1, 2] : [lane];
+  return sides.map(track => ({
+    x,
+    y: laneYAt(si, dir, x, track, bypass ? [si] : []),
+    name: (dir === 'down' ? 'X' : 'S') + (!entry || twoTracks ? String(track) : ''),
+    aspect: twoTracks && track !== selected ? 'R' : aspect,
+  }));
+}
+
+function yardStationOccupied(rail, si) {
+  return [1, 2].some(lane => rail.platforms[si][lane].length || rail.mainOccupancy?.[si][lane].length);
+}
+
+function drawOperatingState(ctx,w,pane,state,view,projection,hits,opts) {
+  const {X,Y}=projection,cx=YGEO.cx,rail=state.rail;
+  const local=Number.isInteger(pane.station);
+  const line=(a,b,c,d,color,width=3)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(X(a),Y(b));ctx.lineTo(X(c),Y(d));ctx.stroke();};
+  const trace=(a,b,dir,side,from,to,color,width=4,skipStops=[])=>{
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();
+    const low=Math.min(a,b),high=Math.max(a,b);
+    for(let x=low,first=true;x<high;x++) {const y=pathYAt(x,dir,side,from,to,skipStops);if(first){ctx.moveTo(X(x),Y(y));first=false;}else ctx.lineTo(X(x),Y(y));}
+    ctx.lineTo(X(high),Y(pathYAt(high,dir,side,from,to,skipStops)));ctx.stroke();
+  };
+  for(const r of rail.routes) {
+    if(local && r.si!==pane.station) continue;
+    const S=YS[r.si],sign=r.dir==='down'?1:-1,entry=r.kind==='entry';
+    trace(entry?yardEntrySignalX(r.si,r.dir):cx[r.si],entry?cx[r.si]:cx[r.si]+sign*(S.halfW+(r.si===5?45:12)),r.dir,r.side,r.si,r.si,r.locked?HMI.route:HMI.reserved,r.locked?4:2,r.skipStops||[]);
+  }
+  for(const b of rail.blocks) {
+    const y=b.lane===1?-9:9,a=kmToX(b.from),z=kmToX(b.to),occupied=(b.displayOccupied||b.occupied).length>0;
+    if(local && (b.si!==pane.station && b.si!==pane.station-1 || z<pane.x0 || a>pane.x1)) continue;
+    // 展开的区间用清晰亮灰刻线分格；短末格按实际屏幕宽度收窄间隙。
+    const left=X(a),right=X(z),cellWidth=right-left;
+    const gap=Math.min(2.2,Math.max(1.4,cellWidth*.22),cellWidth*.5);
+    if((occupied || b.reservedBy?.length) && cellWidth>0) {
+      ctx.strokeStyle=occupied?HMI.occupied:HMI.route;ctx.lineWidth=occupied?5:3;ctx.beginPath();
+      ctx.moveTo(left+gap/2,Y(y));ctx.lineTo(right-gap/2,Y(y));ctx.stroke();
+    }
+    ctx.fillStyle=HMI.bg;ctx.fillRect(right-gap/2,Y(y)-4.5,gap,9);
+    ctx.strokeStyle=HMI.tick;ctx.lineWidth=1.4;ctx.beginPath();
+    ctx.moveTo(right,Y(y)-4);ctx.lineTo(right,Y(y)+4);ctx.stroke();
+    if(X(z)-X(a)>41 && X(z)>0 && X(a)<w) {ctx.font='10px Consolas,monospace';ctx.textAlign='center';ctx.fillStyle=HMI.block;ctx.fillText(b.id,X((a+z)/2),Y(y+(y<0?-8:11)));}
+    // 三角仅表示该闭塞的既有信号状态；拥挤时不画，保留真实分格和占用。
+    if(b.direction && cellWidth>11 && right>0 && left<w) {
+      const sign=b.direction==='down'?1:-1,mx=(left+right)/2,my=Y(y),r=Math.min(8,cellWidth*.28);
+      ctx.fillStyle=occupied||b.aspect==='R'?HMI.occupied:b.aspect==='Y'?HMI.caution:HMI.proceed;
+      ctx.beginPath();ctx.moveTo(mx+sign*r,my);ctx.lineTo(mx-sign*r,my-7);ctx.lineTo(mx-sign*r,my+7);ctx.closePath();ctx.fill();
+    }
+  }
+  for(let i=0;i<YS.length;i++) for(const lane of [1,2]) if((!local || i===pane.station) && rail.platforms[i][lane].length)
+    trace(cx[i]-ARRIVAL_HALF_WIDTH,cx[i]+ARRIVAL_HALF_WIDTH,lane===1?'down':'up',lane,i,i,HMI.occupied,5);
+  for(let i=0;i<YS.length;i++) for(const lane of [1,2]) if((!local || i===pane.station) && rail.mainOccupancy && rail.mainOccupancy[i][lane].length)
+    trace(cx[i]-ARRIVAL_HALF_WIDTH,cx[i]+ARRIVAL_HALF_WIDTH,lane===1?'down':'up',lane,i,i,HMI.occupied,5,[i]);
+  for(const s of rail.signals) {
+    if(local && s.si!==pane.station) continue;
+    const sign = s.dir === 'down' ? 1 : -1;
+    for (const {x, y, name, aspect} of yardSignalHeads(s)) {
+      if (X(x) < -20 || X(x) > w + 20) continue;
+      const px=X(x),py=Y(y);
+      ctx.strokeStyle=HMI.pole;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px-sign*9,py-4);ctx.lineTo(px-sign*9,py+4);ctx.moveTo(px-sign*9,py);ctx.lineTo(px-sign*5,py);ctx.stroke();
+      for(let j=0;j<2;j++) {ctx.beginPath();ctx.arc(px+sign*j*9,py,4,0,Math.PI*2);ctx.fillStyle=aspect==='YY'?HMI.signalYellow:j===1?HMI.lampOff:aspect==='R'?HMI.signalRed:aspect==='Y'?HMI.signalYellow:HMI.signalGreen;ctx.fill();ctx.strokeStyle=HMI.lampBorder;ctx.stroke();}
+      if(aspect!=='YY') {const ux=px+sign*9;ctx.strokeStyle=HMI.track;ctx.lineWidth=1;ctx.beginPath();ctx.arc(ux,py,4,0,Math.PI*2);ctx.moveTo(ux-2.8,py-2.8);ctx.lineTo(ux+2.8,py+2.8);ctx.moveTo(ux-2.8,py+2.8);ctx.lineTo(ux+2.8,py-2.8);ctx.stroke();}
+      ctx.fillStyle=HMI.signalName;ctx.font='10px Consolas,monospace';ctx.textAlign='center';ctx.fillText(name,px,py+(y<0?-11:18));
+    }
+  }
+  const labelLayer=[];
+  const boxes=[];let hqWindows=0;
+  const labelW=local?144:136,labelH=40,half=labelW/2,margin=half+3;
+  const clampX=x=>Math.max(margin,Math.min(w-margin,x));
+  const clampY=y=>Math.max(pane.top+68,Math.min(pane.top+pane.height-labelH/2-8,y));
+  for(const p of yardPlacements(state,state.t)) {
+    if(local && (p.x<pane.x0 || p.x>pane.x1 || p.fromSi!==pane.station && p.toSi!==pane.station)) continue;
+    if(X(p.x)<0 || X(p.x)>w) continue;
+    const st=state.svcState[p.id];
+    const b=!local && p.kind==='run' && zoneOf(p.x)<0?rail.blocks.find(b=>b.lane===(b.si===5?p.side:p.dir==='down'?1:2) && p.km>=b.from && p.km<b.to):null;
+    let lx=clampX(b?X(kmToX((b.from+b.to)/2)):X(p.x)),ly=Y(p.y)+(p.y<0?-54:55);
+    const passing=(p.skipStops||[]).includes(local?pane.station:zoneOf(p.x));
+    if(passing) ly=Y((p.y<0?-1:1)*(local?48:53));
+    if(zoneOf(p.x)===0) {lx=clampX(X(cx[0])+(hqWindows++%2===0?-(half+6):half+6));ly=Y(76);}
+    if(zoneOf(p.x)===6) {lx=clampX(X(cx[6]+YS[6].halfW)+half+8);ly=Y(p.y<0?-24:24);}
+    for(const q of boxes) if(Math.abs(q.x-lx)<labelW+8 && Math.abs(q.y-ly)<labelH+8) ly+=p.y<0?-(labelH+10):labelH+10;
+    ly=clampY(ly);boxes.push({x:lx,y:ly});
+    // 单独保存手动偏移，不改变自动排布、列车位置或配线视图。
+    const labelKey=local?`detail:${pane.station}:${p.id}`:`main:${p.id}`,autoLabelX=lx,autoLabelY=ly;
+    const offset=opts.labelOffsets && opts.labelOffsets[labelKey],drag=opts.labelDrag;
+    const dragging=drag && drag.labelKey===labelKey && drag.moved;
+    if(dragging || offset) {
+      lx=clampX(dragging?drag.labelX:autoLabelX+offset.x);
+      ly=clampY(dragging?drag.labelY:autoLabelY+offset.y);
+    }
+    const above=dragging || offset?ly<Y(p.y):p.y<0;
+    ctx.strokeStyle=HMI.leader;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(X(p.x),Y(p.y));ctx.lineTo(lx,ly+(above?labelH/2:-labelH/2));ctx.stroke();
+    // 车次牌延后到所有道岔、列车定位和引线之后绘制。
+    labelLayer.push(()=>{
+    // 整块绿底牌体 + 向外突出的白色箭头；命中范围包含完整箭头。
+    const left=lx-half,top=ly-labelH/2,direction=p.dir==='down'?1:-1,tip=lx+direction*half;
+    const arrowW=11,bodyLeft=left+(direction<0?arrowW:0),bodyW=labelW-arrowW;
+    ctx.fillStyle=p.kind==='pre'||p.kind==='parked'?HMI.parked:HMI.labelFill;
+    ctx.fillRect(bodyLeft,top,bodyW,26);
+    ctx.fillStyle=HMI.arrow;ctx.beginPath();ctx.moveTo(tip,top+13);ctx.lineTo(tip-direction*arrowW,top);ctx.lineTo(tip-direction*arrowW,top+26);ctx.closePath();ctx.fill();
+    ctx.fillStyle=HMI.label;ctx.font='18px "Times New Roman",SimSun,serif';ctx.textAlign='center';
+    // 显示仿真编号，车底已编码在前三位，不再重复附加(Cn)。
+    ctx.fillText(displayServiceCode(p.svc),bodyLeft+bodyW/2,top+19,bodyW-8);
+    if(opts.selSvc===p.id) {
+      ctx.strokeStyle=HMI.selected;ctx.lineWidth=2;ctx.beginPath();
+      ctx.moveTo(tip-direction*arrowW,top);ctx.lineTo(tip,top+13);ctx.lineTo(tip-direction*arrowW,top+26);
+      ctx.lineTo(lx-direction*half,top+26);ctx.lineTo(lx-direction*half,top);ctx.closePath();ctx.stroke();
+    }
+    const detail=p.kind==='turn'?`${displayServiceCode(state.svcState[p.turn.to]?.svc)} ${fmtOff(Math.max(0,p.until-state.t))}`:p.kind==='pre'?`待发 ${fmtHM(p.until)}`:p.kind==='parked'?'留驻':p.kind==='dwell'?`${st.seg.waitingForTime && st.seg.action==='乘降'?'待点':st.seg.action} ${fmtOff(st.events[st.seg.j].dep-state.t)}`:st.seg.action.includes('信号停车')?st.seg.signalWait?.blockId?'区段信号前待避':'进站信号前待避':st.seg.action.includes('紧急停车')?'紧急停车':st.seg.action.includes('紧急制动')?`紧急制动 ${Math.round(st.seg.speed)}`:`${Math.round(st.seg.speed).toString().padStart(3,'0')} km/h · ${passing?'越站':'C'+p.svc.set}`;
+    ctx.font='11px Consolas,"Microsoft YaHei",monospace';ctx.fillStyle=HMI.detail;ctx.fillText(detail,lx,ly+18,labelW-4);
+    });
+    // 轨道上的列车定位使用白色矩形和橙色前端，不再复用闭塞三角。
+    const sign=p.dir==='down'?1:-1,head=X(p.x),bodyX=sign>0?head-17:head;
+    ctx.fillStyle=HMI.train;ctx.fillRect(bodyX,Y(p.y)-3.5,17,7);
+    ctx.fillStyle=HMI.label;ctx.fillRect(sign>0?head-3:head,Y(p.y)-3.5,3,7);
+    hits.trains.push({id:p.id,kind:p.kind,panel:local?'detail':'main',svcId:p.kind==='turn'?p.turn.to:p.svc.id,x:X(p.x),y:Y(p.y),labelX:lx,labelY:ly,labelW,labelH,labelKey,autoLabelX,autoLabelY});
+  }
+  return ()=>{ for(const paint of labelLayer) paint(); };
+}
+
+
+function drawYard(canvas, state, view, opts = {}) {
+  const { ctx, w, h } = fitCanvas(canvas);
+  ctx.fillStyle = HMI.bg; ctx.fillRect(0, 0, w, h);
+  const panels=yardPanels(w,h,opts.station);
+  const hits=drawStationWiring(canvas,opts.mainView||{zoom:1,px:0,py:0},panels.overview,state,opts);
+  const detail=drawStationWiring(canvas,view,panels.detail,state,opts);
+  hits.detail=detail.stations[0]||null;hits.detailTop=panels.detail.top;
+  hits.detailTurnouts=detail.turnouts;
+  hits.detailTrains=detail.trains;hits.trains.push(...detail.trains);
+  ctx.strokeStyle=HMI.divider;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,panels.detail.top-.5);ctx.lineTo(w,panels.detail.top-.5);ctx.stroke();
+  return hits;
+}
+
+function drawStationWiring(canvas,view,pane,state=null,opts={}) {
+  const { ctx, w } = fitCanvas(canvas);
+  const local=Number.isInteger(pane.station);
+  const {X,Y,sy,oy}=local?yardPaneProjection(w,pane,view):yardOperatingProjection(w,pane,view);
+  const hits = { trains: [], stations: [] }, cx = YGEO.cx;
+  ctx.save();ctx.beginPath();ctx.rect(0,pane.top,w,pane.height);ctx.clip();
+  ctx.fillStyle=HMI.bg;ctx.fillRect(0,pane.top,w,pane.height);
+  ctx.lineJoin = 'miter'; ctx.lineCap = 'butt'; ctx.shadowBlur = 0;
+  const line = (a, b, c, d, color = HMI.track, width = 2) => {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(X(a), Y(b)); ctx.lineTo(X(c), Y(d)); ctx.stroke();
+  };
+  const text = (str, x, y, color = HMI.dim, size = 11, align = 'center') => {
+    ctx.font = `${size>=16?"bold ":""}${size}px SimSun, "Microsoft YaHei", serif`; ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(str, X(x), Y(y));
+  };
+  const platform = (x, y, width, label, reserved = false, edges = [-Math.sign(y)]) => {
+    const top = Y(y - 2.4), bottom = Y(y + 2.4), left = X(x - width / 2), right = X(x + width / 2);
+    ctx.fillStyle = reserved ? HMI.platformIdle : HMI.platform; ctx.fillRect(left, top, right - left, bottom - top);
+    ctx.strokeStyle = reserved ? HMI.platformIdleBorder : HMI.platformBorder; ctx.lineWidth = 1; ctx.strokeRect(left, top, right - left, bottom - top);
+    text(label, x, y + 2, HMI.platformText, 10);
+    // 用户指定的常亮站台边缘标识，与列车、车门和进路状态无关。
+    for(const side of edges) line(x-width/2,y+side*4,x+width/2,y+side*4,HMI.signalGreen,3);
+  };
+  const islandPlatform=(x,y,width,first,second,reserved=false)=>{
+    const left=X(x-width/2),right=X(x+width/2);
+    ctx.fillStyle=reserved?HMI.platformIdle:HMI.platform;
+    ctx.fillRect(left,Y(y-5.9),right-left,Y(y+5.9)-Y(y-5.9));
+    ctx.strokeStyle=reserved?HMI.platformIdleBorder:HMI.platformBorder;ctx.lineWidth=1;
+    ctx.strokeRect(left,Y(y-5.9),right-left,Y(y+5.9)-Y(y-5.9));
+    line(x-width/2,y,x+width/2,y,ctx.strokeStyle,1);
+    text(first+' 站台',x,y-1.5,HMI.platformText,10);
+    text(second+' 站台',x,y+5.5,HMI.platformText,10);
+    for(const edge of [-7.5,7.5]) line(x-width/2,y+edge,x+width/2,y+edge,HMI.signalGreen,3);
+  };
+  const buffer = (x, y) => { line(x, y - 4, x, y + 4, HMI.buffer, 3); line(x - 4, y - 4, x, y - 4, HMI.buffer, 2); line(x - 4, y + 4, x, y + 4, HMI.buffer, 2); };
+
+  if(!local) {
+    for(let i=0;i<YS.length-1;i++) for(const y of [-9,9])
+      line(cx[i]+YS[i].halfW,y,cx[i+1]-YS[i+1].halfW,y);
+  } else {
+    const selected=YS[pane.station];
+    for(const y of selected.kind==='termH'?HQ_FIELD.throughTracks:[-9,9]) {
+      line(pane.x0,y,cx[pane.station]-selected.halfW,y,selected.kind==='termH'?HMI.reserved:HMI.track);
+      if(selected.kind!=='termP') line(cx[pane.station]+selected.halfW,y,pane.x1,y,selected.kind==='termH' && Math.abs(y)>9?HMI.reserved:HMI.track);
+    }
+  }
+  for (let i = 0; i < YS.length; i++) {
+    const S = YS[i], x = cx[i], hw = S.halfW;
+    if(local ? i!==pane.station : X(x)<0 || X(x)>w) continue;
+    if (S.kind === 'termH') {
+      for (const [a,b,c,d] of hongqiaoTrackSegments()) {
+        const through = a === -hw && c === hw;
+        const active = Math.abs(b) === 9 && Math.abs(d) === 9 && (through || a > 0);
+        if (through && active) {
+          // 北端贯通关系照图保留，现有运行图不模拟北端列车。
+          line(x+a,b,x-ARRIVAL_HALF_WIDTH,d,HMI.reserved,2); line(x-ARRIVAL_HALF_WIDTH,b,x+c,d);
+        } else line(x+a,b,x+c,d,active ? HMI.track : HMI.reserved,active ? 3 : 2);
+      }
+      // 五座实体站台按东到西标注九个站台侧，保持既有股道几何。
+      platform(x,-36,PLATFORM_WIDTH,'1 站台',true);
+      [-18,0,18,36].forEach((y,j)=>islandPlatform(x,y,PLATFORM_WIDTH,2+j*2,3+j*2,y===36));
+      const compassY=local?(pane.top+130-oy)/sy:-54;
+      text('← 北端',x-274,compassY,HMI.orientation,11);
+      text('南端 →',x+274,compassY,HMI.orientation,11);
+      text('东侧 ↑',local?x-160:x,compassY,HMI.orientation,10);
+      text('西侧 ↓',local?x+160:x,52,HMI.orientation,10);
+    } else if (S.kind === 'termP') {
+      for(const [a,b,c,d] of pvg12TrackSegments()) line(x+a,b,x+c,d);
+      for(const y of PVG12_FIELD.mainTracks) buffer(x+PVG12_FIELD.bufferX,y);
+      // 岛式站台两侧分别标号，不改变两条到发线及原地折返径路。
+      // 一座连续岛台，1/2为同一实体的两个站台侧；中间不留背景缝隙。
+      islandPlatform(x,0,PLATFORM_WIDTH,1,2);
+      text('越行线',x,-29,HMI.orientation,10);text('越行线',x,30,HMI.orientation,10);
+      ctx.setLineDash([5, 4]); line(x + 159, -9, x + 244, -9, HMI.reserved, 2); line(x + 159, 9, x + 244, 9, HMI.reserved, 2); ctx.setLineDash([]);
+      text('后通段',x+204,48,HMI.future,11);
+    } else {
+      line(x - hw, -9, x + hw, -9); line(x - hw, 9, x + hw, 9);
+      if (S.kind === 'pass4') {
+        for (const sign of [-1, 1]) {
+          for (const [a, b, c, d] of passingTrackSegments(sign < 0 ? 'down' : 'up')) line(x + a, b, x + c, d);
+          platform(x,sign*YG.sideY4,PASSING_TRACK.platformWidth,sign<0?'1 站台':'2 站台');
+        }
+      } else if (S.kind === 'sln4') {
+        for (const sign of [-1, 1]) {
+          line(x - ARRIVAL_HALF_WIDTH, sign * 30, x + ARRIVAL_HALF_WIDTH, sign * 30, HMI.reserved, 2);
+          line(x + ARRIVAL_HALF_WIDTH, sign * 30, x + ARRIVAL_HALF_WIDTH + (30 - 9) * TURNOUT_RUN, sign * 9, HMI.reserved, 2);
+          platform(x, sign * 19.5, PLATFORM_WIDTH, sign < 0 ? '1 站台' : '2 站台',false,[-1,1]);
+        }
+        text('上海南站支线预留', x - 103, -44, HMI.future, 11);
+      } else {
+        platform(x, -17, PLATFORM_WIDTH, '1 站台'); platform(x, 17, PLATFORM_WIDTH, '2 站台');
+      }
+    }
+    if (i !== 0) for (const [a, b, c, d] of crossoverSegments(i)) line(x + a, b, x + c, d);
+    const labelTop=local && i===0
+      ? Math.max(pane.top+43,Math.min(pane.top+59,Y(-38.4)-60))
+      : pane.top+59;
+    const titleY = Math.max(-130, (labelTop - oy) / sy);
+    text(!local && w<900 && i!==0?S.short:S.name,x,titleY,HMI.name,local?24:22);
+    text(S.code,x,titleY+16/sy,HMI.code,11);
+    if(S.transfers.length) text(S.transfers.join(' / '),x,titleY-23/sy,HMI.dim,11);
+    if(state) {
+      const lamps=[['进路',state.rail.routes.some(r=>r.si===i),HMI.proceed],['占用',yardStationOccupied(state.rail,i),HMI.occupied]];
+      lamps.forEach(([name,on,color],j)=>{const px=X(x)+(j-.5)*57,py=Y(titleY)+38;
+        ctx.beginPath();ctx.arc(px,py,4.5,0,Math.PI*2);ctx.fillStyle=on?color:HMI.bg;ctx.fill();ctx.strokeStyle=HMI.statusBorder;ctx.lineWidth=1.5;ctx.stroke();
+        ctx.font='bold 11px SimSun,serif';ctx.fillStyle=HMI.name;ctx.textAlign='center';ctx.fillText(name,px,py+18);
+      });
+    }
+    if(X(x)>=0 && X(x)<=w) hits.stations.push({idx:i,x0:Math.max(0,X(x-hw)),x1:Math.min(w,X(x+hw)),y0:Math.max(pane.top+28,Y(titleY)-20),y1:Math.min(pane.top+pane.height,Y(65))});
+  }
+
+  const paintLabels=state?drawOperatingState(ctx,w,pane,state,view,{X,Y,sy,oy},hits,opts):null;
+  if (local) {
+    hits.turnouts = yardTurnoutStates(state,pane.station);
+    drawTurnoutBlades(ctx,hits.turnouts,X,Y);
+    drawTurnoutNumbers(ctx,hits.turnouts,X,Y);
+  } else {
+    for (let si=0;si<YS.length;si++) drawTurnoutBlades(ctx,yardTurnoutStates(state,si),X,Y);
+  }
+  if(!local) {
+    ctx.strokeStyle=HMI.frame;ctx.lineWidth=1;ctx.strokeRect(.5,pane.top+.5,w-1,pane.height-1);
+  }
+  // 指示灯使用当前仿真数据，不模仿没有模型支持的现场设备。
+  ctx.font='11px "Microsoft YaHei",sans-serif';ctx.textAlign='left';ctx.fillStyle=HMI.heading;
+  ctx.fillText(local?YS[pane.station].name+' · 站场放大':'机场联络线 · 站场监视',14,pane.top+19);
+  const indicators=state?[
+    ['进路',state.rail.routes.some(r=>!local||r.si===pane.station),HMI.routeLamp],
+    ['占用',YS.some((_,i)=>(!local||i===pane.station)&&yardStationOccupied(state.rail,i)),HMI.occupiedLamp]
+  ]:[];
+  indicators.forEach(([label,on,color],j)=>{const px=w-133+j*66;ctx.beginPath();ctx.arc(px,pane.top+15,4,0,Math.PI*2);ctx.fillStyle=on?color:HMI.statusOff;ctx.fill();ctx.strokeStyle=on?color:HMI.statusOffBorder;ctx.stroke();ctx.fillStyle=HMI.statusText;ctx.fillText(label,px+9,pane.top+19);});
+  if(paintLabels) paintLabels();
+  ctx.restore();
+  return hits;
+}
+
+function yardHit(hits, mx, my) {
+  // 与绘制顺序一致，重叠时先选择最上面的窗体；窗体优先于轨道上的车头。
+  for (const h of hits.trains.slice().reverse()) {
+    if (Math.abs(mx - h.labelX) <= h.labelW / 2 + 3 && Math.abs(my - h.labelY) <= h.labelH / 2 + 3) return { type: 'train', item: h };
+  }
+  for (const h of hits.trains.slice().reverse()) {
+    if (Math.hypot(mx - h.x, my - h.y) < 12) return { type: 'train', item: h };
+  }
+  for (const st of hits.stations) if (mx >= st.x0 && mx <= st.x1 && my >= st.y0 && my <= st.y1) return { type: 'station', item: st };
+  return null;
+}
+
+</script>
+<script>
+/* 微信公众号：Guillaume的工作间 */
+/* ============================================================
+ * 机场联络线 行车调度指挥系统 · 界面主程序
+ * ============================================================ */
+'use strict';
+
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+
+const app = {
+  sim: null,
+  tab: 'yard',
+  yardView: { zoom: 1, px: 0, py: 0 },     // 站场图 视图
+  yardMainView: { zoom: 1, px: 0, py: 0 }, // 保留上屏原配线视图
+  activeYardPanel: 'detail',
+  yardStation: 0,                         // 下屏显示的车站
+  graphView: { t0: 0, t1: 0 },
+  span: 2.6 * 3600,
+  followMode: true,
+  chainsOn: true,
+  selSvc: null,
+  selStation: -1,
+  hoverSvc: null,
+  lastFrame: 0,
+  lastState: null,
+  frameDirty: true,
+  yardHits: { trains: [], stations: [] },
+  yardLabelOffsets: {},                 // 手动车次窗偏移，按屏幕、车站及车次分别保存
+  modalPosition: null,
+  modalDrag: null,
+  drag: null,
+  acc: { hdr: -1e9, train: -1e9, alarm: -1e9, modal: -1e9 },
+  speed: 1,
+};
+
+/* ---------------- 工具 ---------------- */
+function statusText(st, t) {
+  const svc = st.svc;
+  if (st.phase === 'pre') {
+    const until = st.depAct - t;
+    return until <= 60 * 60 ? `待发 ${fmtHM(st.depAct)}` : `未始发`;
+  }
+  if (st.phase === 'done') return `终到 ${STATIONS[svc.ev[6].si].short}`;
+  const seg = st.seg;
+  if (!seg) return '运行中';
+  if (seg.kind === 'dwell') return `${['限速停车','调度扣车','紧急停车'].includes(seg.action)?seg.action:seg.waitingForTime ? '待点' : '停站'} ${STATIONS[seg.si].short}`;
+  if (seg.action.includes('信号停车')) return `${STATIONS[seg.si].short} → ${STATIONS[seg.nextSi].short} · 信号前待避`;
+  return `${STATIONS[seg.si].short} → ${STATIONS[seg.nextSi].short}`;
+}
+function nextStop(st, t) {
+  for (let j = 0; j < st.events.length; j++) {
+    const e = st.events[j];
+    if (e.arr > t) return { si: e.si, arr: e.arr, dep: e.dep, j };
+  }
+  return null;
+}
+function dirText(svc) { return svc.dir === 'down' ? `下行 · ${STATIONS[0].name}→${STATIONS[6].name}` : `上行 · ${STATIONS[6].name}→${STATIONS[0].name}`; }
+function setText(svc) { return svc.overnight ? '前夜停放' : `C${svc.set}`; }
+function phaseText(t) {
+  if (t < CFG.FIRST_DOWN) return '运营前 · 出库整备';
+  if (t < 22 * 3600 + 55 * 60 + 120) return '运营中';
+  return '运营结束';
+}
+
+/* ---------------- 主渲染 ---------------- */
+function invalidateFrame() { app.frameDirty = true; }
+function renderAll(ts) {
+  const sim = app.sim;
+  const state = sim.buildState(sim.playing?Math.round(sim.time * 20) / 20:sim.time);
+  app.lastState = state;
+  const t = state.t;
+  $$('#sectionLimits select').forEach(select=>{select.value=String(state.sectionLimits[select.dataset.dir][Number(select.dataset.section)]);});
+
+  // 时钟（标题栏 + 仿真时间）
+  $('#clock').textContent = fmtHMS(t);
+  $('#dateLine').textContent = '方案日 2026-10-08 · ' + phaseText(t);
+
+  if (app.tab === 'yard') {
+    const canvas = $('#yardCanvas');
+    app.yardHits = drawYard(canvas, state, app.yardView, { selSvc: app.selSvc, station: app.yardStation, mainView: app.yardMainView,labelOffsets:app.yardLabelOffsets,labelDrag:app.drag && app.drag.kind==='label'?app.drag:null }) || { trains: [], stations: [] };
+    renderTurnoutList(canvas,app.yardHits);
+  } else {
+    $('#turnoutList').hidden = true;
+    if (app.followMode) {
+      let t0 = t - app.span * 0.42;
+      t0 = Math.max(CFG.DAY_START - 900, Math.min(CFG.DAY_END + 1200 - app.span, t0));
+      app.graphView = { t0, t1: t0 + app.span };
+    }
+    drawGraph($('#graphCanvas'), state, app.graphView, {
+      chains: app.chainsOn, selSvc: app.selSvc, hoverSvc: app.hoverSvc,
+    });
+  }
+
+  // 播放时节流，暂停操作立即刷新。
+  if (!sim.playing || ts - app.acc.hdr > 220) { app.acc.hdr = ts; renderHdr(state); }
+  if (!sim.playing || ts - app.acc.train > 120) { app.acc.train = ts; renderTrainList(state); }
+  if (!sim.playing || ts - app.acc.alarm > 150) { app.acc.alarm = ts; renderAlarmList(state); }
+  if (app.selSvc && $('#modal').classList.contains('on') && (!sim.playing || ts - app.acc.modal > 200)) {
+    app.acc.modal = ts; renderModal(state);
+  }
+  app.frameDirty = false;
+}
+
+function renderTurnoutList(canvas,hits) {
+  const list = $('#turnoutList');
+  const turnouts = hits.detailTurnouts || [];
+  list.hidden = turnouts.length === 0;
+  if (list.hidden) return;
+  const top = canvas.offsetTop + hits.detailTop;
+  const position = top + 'px';
+  if (list.style.getPropertyValue('--detail-top') !== position) list.style.setProperty('--detail-top',position);
+
+  const rows = [...turnouts].sort((a,b)=>a.id.localeCompare(b.id));
+  const markup = rows.map(p=>{
+    const status = p.locked?'locked':p.reverse?'reverse':'normal';
+    return `<li data-status="${status}">${p.id} ${p.reverse?'反位':'定位'} ${p.locked?'锁闭':'解锁'}</li>`;
+  }).join('');
+  if (app.turnoutMarkup !== markup) {
+    list.firstElementChild.innerHTML = markup;
+    app.turnoutMarkup = markup;
+  }
+  if (list.dataset.station !== String(app.yardStation)) {
+    list.dataset.station = app.yardStation;
+    list.scrollTop = 0;
+  }
+}
+
+/* ---------------- 顶栏 / 状态栏 ---------------- */
+function renderHdr(state) {
+  const k = state.kpi, t = state.t;
+  let sysCls = 'ok', sysTxt = 'CTC 推演';
+  if (k.holds > 0) { sysCls = 'alert'; sysTxt = `区间待避 ×${k.holds}`; }
+  else if (k.delayCount > 0) { sysCls = 'warn'; sysTxt = `晚点列车 ×${k.delayCount}`; }
+  else if (k.completed === state.kpi.completedTotal) { sysCls = 'ok'; sysTxt = '运营结束'; }
+  const led = $('#ledStatus');
+  led.className = 'led ' + sysCls;
+  led.querySelector('b').textContent = sysTxt;
+  $('#modeLabel').textContent = '离线仿真 · ' + (app.sim.playing ? `运行 ${app.speed}×` : '暂停');
+
+  $('#sbOnline').textContent = k.online;
+  $('#sbDone').textContent = k.completed;
+  $('#sbHold').textContent = k.holds;
+}
+
+/* ---------------- 列车运行信息（右栏） ---------------- */
+function renderTrainList(state) {
+  const rows = Object.values(state.svcState).filter(st => st.phase === 'run');
+  rows.sort((a, b) => a.depAct - b.depAct);
+  const container = $('#trainBody');
+  const table = container.querySelector('table');
+  const body = table.tBodies[0];
+  const existing = new Map(Array.from(body.rows, row => [row.dataset.id, row]));
+  const activeIds = new Set(rows.map(st => st.svc.id));
+  for (const [id, row] of existing) if (!activeIds.has(id)) row.remove();
+
+  rows.forEach((st, index) => {
+    const svc = st.svc;
+    let row = existing.get(svc.id);
+    if (!row) {
+      row = document.createElement('tr');
+      row.dataset.id = svc.id;
+      const code = row.insertCell();
+      code.className = 'c-id';
+      code.title = `原运行图编号 ${svc.id}`;
+      code.textContent = displayServiceCode(svc);
+      const direction = document.createElement('i');
+      direction.className = `c-dir ${svc.dir}`;
+      direction.textContent = svc.dir === 'down' ? '下' : '上';
+      code.append(direction);
+      const stock = row.insertCell();
+      stock.className = 'c-set';
+      stock.textContent = setText(svc);
+      row.insertCell().className = 'st-run';
+      const speed = row.insertCell();
+      speed.className = 'c-speed';
+      speed.title = '速度为动力学模型推算';
+      row.insertCell().className = 'c-pos';
+    }
+    if (body.rows[index] !== row) body.insertBefore(row, body.rows[index] || null);
+    row.classList.toggle('sel', svc.id === app.selSvc);
+    const position = statusText(st, state.t);
+    const values = [st.seg.action || '运行', String(Math.round(st.seg.speed || 0)), position];
+    values.forEach((value, i) => {
+      const cell = row.cells[i + 2];
+      if (cell.textContent !== value) cell.textContent = value;
+    });
+    if (row.cells[4].title !== position) row.cells[4].title = position;
+  });
+  table.hidden = rows.length === 0;
+  container.querySelector('.empty-state').hidden = rows.length > 0;
+  const count = $('#trainCount');
+  const label = `${rows.length} 列`;
+  if (count.textContent !== label) count.textContent = label;
+}
+
+/* ---------------- 事件日志（右栏） ----------------
+ * 只按时间倒序列出真实发生的事件（始发/终到/区段进出/待避/调度指令），
+ * 不做人为分级、不做确认流程（那不是仿真能给出的信息）。
+ * -------------------------------------------------- */
+function evKindName(k) {
+  if (k === 'hold') return '待避';
+  if (k === 'single') return '区段';
+  if (k === 'sys') return '系统';
+  if (k === 'arrival') return '到站';
+  if (k === 'depart') return '发车';
+  if (k === 'pass') return '通过';
+  if (k === 'control') return '命令';
+  return '运行';
+}
+function renderAlarmList(state) {
+  const t = state.t;
+  const list = state.events.filter(e => e.t <= t).slice(0, 120);
+  $('#alarmCount').textContent = `${list.length} 条`;
+  const html = list.map(e => {
+    const k = e.kind;
+    return `<div class="alm al-${k}">
+      <span class="a-lv">${evKindName(k)}</span>
+      <span class="a-t">${fmtHMS(e.t)}</span>
+      <span class="a-x">${displayServiceText(e.text,app.sim.byId)}</span>
+    </div>`;
+  }).join('');
+  if (html !== app.alarmMarkup) {
+    $('#alarmBody').innerHTML = html;
+    app.alarmMarkup = html;
+  }
+}
+
+/* ---------------- 列车详情弹窗 ---------------- */
+function updateModalBody(html) {
+  const template=document.createElement('template');template.innerHTML=html;
+  // 原位更新内容；保留按钮及其祖先，防止实时刷新吞掉鼠标按下/松开和键盘焦点。
+  const sync=(parent,source)=>{
+    Array.from(source.childNodes).forEach((next,i)=>{
+      const current=parent.childNodes[i];
+      if(!current) {parent.appendChild(next.cloneNode(true));return;}
+      if(current.nodeType!==next.nodeType || current.nodeName!==next.nodeName) {
+        parent.replaceChild(next.cloneNode(true),current);return;
+      }
+      if(current.nodeType===Node.TEXT_NODE) {
+        if(current.nodeValue!==next.nodeValue) current.nodeValue=next.nodeValue;
+      } else if(current.nodeType===Node.ELEMENT_NODE) {
+        for(const {name} of Array.from(current.attributes)) if(!next.hasAttribute(name)) current.removeAttribute(name);
+        for(const {name,value} of Array.from(next.attributes)) if(current.getAttribute(name)!==value) current.setAttribute(name,value);
+        sync(current,next);
+      }
+    });
+    while(parent.childNodes.length>source.childNodes.length) parent.lastChild.remove();
+  };
+  sync($('#modalBody'),template.content);
+}
+function renderModal(state) {
+  const st = state.svcState[app.selSvc];
+  if (!st) return;
+  const svc = st.svc, t = state.t;
+  const set = svc.set;
+  const chain = sim0.services.filter(x => x.set === set && x.set !== 0).sort((a, b) => a.depAbs - b.depAbs);
+  const idx = chain.findIndex(x => x.id === svc.id);
+  const prev = idx > 0 ? chain[idx - 1] : null;
+  const next = idx >= 0 && idx + 1 < chain.length ? chain[idx + 1] : null;
+
+  let sides = '';
+  if (svc.dir === 'down') {
+    const i = downSeq(svc.id);
+    const side = sideOfDown(i);
+    const cause = i <= 2 ? (i === 1 ? 'N067' : 'N068') : upOfDownSeq(i - 2);
+    const causeArr = state.svcState[cause] ? state.svcState[cause].events[1].arr : null;
+    sides = `<div class="m-sec"><div class="m-h">单线区段</div>
+      <div class="m-kv"><span>占用侧别</span><b>侧${side}</b></div>
+      <div class="m-kv"><span>进入时刻</span><b>${fmtHM(st.events[5].dep)}</b></div>
+      <div class="m-kv"><span>前序同侧（i-2）</span><b>${cause}${causeArr ? ' 返抵 ' + fmtHM(causeArr) : ''}</b></div>
+    </div>`;
+  } else {
+    // 与布点同一函数取侧（前夜停放两班 N067/N068 无去程前序，不能按 k−68 反推）
+    const side = sideOfUp(upSeq(svc.id));
+    sides = `<div class="m-sec"><div class="m-h">单线区段</div>
+      <div class="m-kv"><span>返程占用侧</span><b>侧${side}</b></div>
+      <div class="m-kv"><span>返抵${STATIONS[5].name}</span><b>${fmtHM(st.events[1].arr)}</b></div>
+    </div>`;
+  }
+
+  const rowsHtml = st.events.map((e, j) => {
+    const stn = STATIONS[e.si];
+    const mark = e.dep <= t ? 'past' : (e.arr <= t ? 'now' : 'next');
+    return `<tr class="${mark}">
+      <td>${stn.short}${e.skipped?'（越站）':''}</td>
+      <td>${j > 0 ? fmtHMS(e.arr) : '—'}</td>
+      <td>${e.skipped?'通过':j === 6 ? '—' : fmtHMS(e.dep)}</td>
+    </tr>`;
+  }).join('');
+
+  $('#modalTitle').innerHTML = `${displayServiceCode(svc)} <span class="m-sub">原图编号 ${svc.id} · ${dirText(svc)} · ${svc.overnight ? `前夜停放${STATIONS[6].name} · C${svc.set} 首班` : `车底 C${svc.set}`}</span>`;
+  updateModalBody(`
+    <div class="m-left">
+      <div class="m-sec"><div class="m-h">模拟到发时刻</div>
+      <table class="m-tbl">
+        <thead><tr><th>车站</th><th>到站（模拟）</th><th>发车</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table></div>
+    </div>
+    <div class="m-right">
+      <div class="m-sec"><div class="m-h">当前状态</div>
+        <div class="m-kv"><span>状态</span><b>${statusText(st, t)}</b></div>
+        <div class="m-kv"><span>作业（模拟）</span><b>${st.seg ? st.seg.action : st.phase === 'pre' ? '待发' : '终到'}</b></div>
+        <div class="m-kv"><span>速度（模拟）</span><b>${st.seg ? (st.seg.speed || 0).toFixed(1) : '0.0'} km/h</b></div>
+        <div class="m-kv"><span>当前晚点</span><b>${fmtOff(st.delay||0)}</b></div>
+        ${svc.ev[0].si===0 && prev && st.turnMinimum<CFG.TURN_HQ?`<div class="m-kv"><span>虹桥追点折返</span><b>最短 ${fmtOff(st.turnMinimum)}</b></div>`:''}
+        <div class="m-kv"><span>车门（模拟）</span><b>${st.seg ? st.seg.doorsClosed ? '关闭' : st.seg.action : '—'}</b></div>
+        <div class="m-kv"><span>车底接续</span><b>${prev ? displayServiceCode(prev) : '—'} → <u>${displayServiceCode(svc)}</u> → ${next ? displayServiceCode(next) : '收车'}</b></div>
+      </div>
+      ${sides}
+      <div class="m-sec"><div class="m-h">列车控制</div>
+        <div class="skip-row"><span>${st.control.hold?'扣车于 '+STATIONS[st.control.hold.si].name:st.phase==='run' && st.seg.kind==='run'?'在下一停站扣车':'车站扣车'}</span><button class="gbtn" data-control="hold" data-enable="${st.control.hold?'0':'1'}"${st.control.hold || app.sim.holdTarget(st,t)!==null?'':' disabled'}>${st.control.hold?'解除扣车':'扣车'}</button></div>
+        <div class="skip-row"><span>${st.control.brake?'紧急制动已下达':'立即制动至停车'}</span><button class="gbtn" data-control="brake" data-enable="${st.control.brake?'0':'1'}"${st.control.brake || st.phase==='run'?'':' disabled'}>${st.control.brake?'解除制动':'紧急制动'}</button></div>
+      </div>
+      <div class="m-sec"><div class="m-h">越站指令</div>
+        ${STATIONS.slice(1,-1).map((s,i)=>i+1).map(si=>{
+          const active=st.skipStops.includes(si),permission=app.sim.skipStopStatus(svc.id,si,t),allowed=permission.allowed;
+          const held=[2,4].includes(si) && Object.values(state.svcState).some(other=>other.svc.id!==svc.id && other.svc.dir===svc.dir && other.control.hold?.si===si && other.seg?.kind==='dwell' && other.seg.si===si);
+          return `<div class="skip-row"><span>${STATIONS[si].short}${active?' · 已下达':held?' · 到发线扣车':''}${allowed?'':' · '+permission.reason}</span><button class="gbtn" data-skip="${si}" title="${permission.reason||'调整本站停站方式'}" data-enable="${active?'0':'1'}"${allowed?'':' disabled'}>${active?'取消越站':held?'越行通过':'越站通过'}</button></div>`;
+        }).join('')}
+      </div>
+    </div>`);
+  $$('#modalBody [data-skip]').forEach(button=>button.onclick=()=>{
+    if(app.sim.setSkipStop(svc.id,Number(button.dataset.skip),button.dataset.enable==='1',app.sim.time)) {
+      renderAll(performance.now());renderAlarmList(app.lastState);renderModal(app.lastState);
+    }
+  });
+  $$('#modalBody [data-control]').forEach(button=>button.onclick=()=>{
+    if(app.sim.setTrainControl(svc.id,button.dataset.control,button.dataset.enable==='1')) {
+      renderAll(performance.now());renderAlarmList(app.lastState);renderModal(app.lastState);
+    }
+  });
+}
+
+/* ---------------- 交互 ---------------- */
+function openModal(id) {
+  app.selSvc = id;
+  app.selStation = -1;
+  $('#modal').classList.add('on');
+  renderModal(app.lastState);
+  placeModal();
+  invalidateFrame();
+}
+function placeModal() {
+  if(!app.modalPosition || !$('#modal').classList.contains('on')) return;
+  const box=$('.m-box'),rect=box.getBoundingClientRect(),p=app.modalPosition;
+  p.x=Math.max(8,Math.min(Math.max(8,innerWidth-rect.width-8),p.x));
+  p.y=Math.max(8,Math.min(Math.max(8,innerHeight-rect.height-8),p.y));
+  box.style.position='fixed';box.style.left=p.x+'px';box.style.top=p.y+'px';
+}
+function finishModalDrag() {
+  const d=app.modalDrag;app.modalDrag=null;
+  const head=$('.m-head');head.classList.remove('dragging');
+  if(d && head.hasPointerCapture(d.pointerId)) head.releasePointerCapture(d.pointerId);
+}
+function closeModal() { finishModalDrag();$('#modal').classList.remove('on'); app.selStation = -1; }
+/* 点击上屏配线车站，在下屏显示横向配线，不打开资料弹窗。 */
+function selectYardStation(idx) {
+  if(!Number.isInteger(idx) || !YS[idx]) return;
+  app.yardStation=idx;
+  app.activeYardPanel='detail';
+  app.yardView={zoom:1,px:0,py:0};
+  hideTip();
+  invalidateFrame();
+}
+
+// 主题仅作用于显示；存储不可用时仍可在本次会话切换。
+function applyTheme(theme, persist = true) {
+  const value = theme === 'light' ? 'light' : 'dark';
+  app.theme = value;
+  document.documentElement.dataset.theme = value;
+  $('#themeSelect').value = value;
+  setYardTheme(value);
+  setGraphTheme(value);
+  if (persist) { try { localStorage.setItem('airport-dispatch-theme', value); } catch (_) {} }
+}
+function restoreTheme() {
+  let value = 'dark';
+  try { value = localStorage.getItem('airport-dispatch-theme') || 'dark'; } catch (_) {}
+  applyTheme(value, false);
+}
+
+function bindUI() {
+  $('#themeSelect').onchange = e => { applyTheme(e.target.value); renderAll(performance.now()); };
+  $('#sectionLimits').innerHTML='<div class="limit-head"><span>区间</span><span>上行→虹桥</span><span>下行→浦东</span></div>'+STATIONS.slice(0,-1).map((s,i)=>{
+    const label=`${s.short}—${STATIONS[i+1].short}`;
+    return `<div class="limit-row"><span>${label}</span>${['up','down'].map(dir=>`<select class="sel" data-section="${i}" data-dir="${dir}" aria-label="${label}${dir==='up'?'上行虹桥方向':'下行浦东方向'}最高限速">${Array.from({length:17},(_,j)=>j*10).map(v=>`<option value="${v}"${v===app.sim.sectionLimits[dir][i]?' selected':''}>${v}</option>`).join('')}</select>`).join('')}</div>`;
+  }).join('');
+  $$('#sectionLimits select').forEach(select=>select.onchange=()=>{
+    if(app.sim.setSectionLimit(Number(select.dataset.section),Number(select.value),select.dataset.dir)) {
+      hideTip();renderAll(performance.now());
+    }
+  });
+  $('#btnFullscreen').onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch (err) { toast('浏览器未开放全屏权限，可使用 F11'); }
+  };
+  document.addEventListener('fullscreenchange', () => { $('#btnFullscreen').textContent = document.fullscreenElement ? '退出全屏' : '全屏'; });
+  // 播放 / 倍速 / 复位 / 跳转
+  $('#btnPlay').onclick = () => {
+    app.sim.playing = !app.sim.playing; updatePlayBtn(); invalidateFrame();
+  };
+  $$('.spd').forEach(b => b.onclick = () => {
+    app.speed = parseInt(b.dataset.spd, 10);
+    $$('.spd').forEach(x => x.classList.toggle('on', x === b));
+    invalidateFrame();
+  });
+  $('#btnReset').onclick = () => {
+    app.sim.reset(); app.selSvc = null; app.selStation = -1; app.followMode = true;
+    app.yardView = { zoom: 1, px: 0, py: 0 };
+    app.yardLabelOffsets={};app.drag=null;
+    closeModal(); updatePlayBtn(); invalidateFrame();
+  };
+  const jumpInput = $('#jumpTime');
+  const jumpToInput = () => {
+    const parts=jumpInput.value.trim().replace(/：/g,':').match(/^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?$/);
+    if (!parts) {
+      toast('时刻格式如 07:15 或 07:15:30');
+      jumpInput.focus();
+      return;
+    }
+    const time=Number(parts[1])*3600+Number(parts[2])*60+Number(parts[3]||0);
+    if (time<CFG.DAY_START-60 || time>CFG.DAY_END+60) {
+      toast(`请输入 ${fmtHMS(CFG.DAY_START-60)} 至 ${fmtHMS(CFG.DAY_END+60)} 之间的时刻`);
+      jumpInput.focus();
+      return;
+    }
+    app.sim.jump(time);
+    app.followMode=true;
+    jumpInput.value=fmtHMS(time);
+    $('#toast').classList.remove('on');
+    hideTip();
+    renderAll(performance.now());
+  };
+  $('#btnJump').onclick=jumpToInput;
+  jumpInput.onkeydown=e=>{
+    if (e.key==='Enter') {e.preventDefault();jumpToInput();}
+  };
+  $$('[data-panel-toggle]').forEach(button=>button.onclick=()=>{
+    const collapse=button.getAttribute('aria-expanded')==='true';
+    button.setAttribute('aria-expanded',String(!collapse));
+    document.getElementById(button.dataset.panelToggle).classList.toggle('collapsed',collapse);
+    document.getElementById(button.getAttribute('aria-controls')).hidden=collapse;
+  });
+  const applyTouchLayout=enabled=>{
+    document.body.classList.toggle('touch-mode',enabled);
+    $('#btnTouch').setAttribute('aria-pressed',String(enabled));
+    $('#btnTouch').textContent=enabled?'触控模式':'紧凑模式';
+    placeModal();
+    invalidateFrame();
+  };
+  let touchLayout=true;
+  try { touchLayout=localStorage.getItem('airport-dispatch-layout')!=='compact'; } catch (_) {}
+  applyTouchLayout(touchLayout);
+  $('#btnTouch').onclick=()=>{
+    touchLayout=!touchLayout;
+    applyTouchLayout(touchLayout);
+    try { localStorage.setItem('airport-dispatch-layout',touchLayout?'touch':'compact'); } catch (_) {}
+  };
+  // 视图切换
+  $$('.vt').forEach(b => b.onclick = () => {
+    app.tab = b.dataset.v;
+    $$('.vt').forEach(x => x.classList.toggle('on', x === b));
+    $('#yardCanvas').classList.toggle('hidden', app.tab !== 'yard');
+    $('#graphCanvas').classList.toggle('hidden', app.tab !== 'graph');
+    updateViewHint(); hideTip(); app.drag = null; invalidateFrame();
+  });
+
+  // 站场图交互
+  const yc = $('#yardCanvas');
+  let yardClickTimer = null;
+  yc.addEventListener('wheel', e => {
+    e.preventDefault();
+    const panels=yardPanels(yc.clientWidth,yc.clientHeight,app.yardStation);
+    const upper=e.offsetY<panels.detail.top;
+    app.activeYardPanel=upper?'overview':'detail';
+    const f = e.deltaY > 0 ? 0.86 : 1.16;
+    const v = upper?app.yardMainView:app.yardView;
+    const nz = Math.max(0.55, Math.min(7, v.zoom * f));
+    const k = nz / v.zoom;
+    const centerY=upper?panels.overview.height*.54:panels.detail.top+panels.detail.height*.54;
+    v.px=(e.offsetX-(upper?30:yc.clientWidth/2))*(1-k)+v.px*k;
+    v.py = (e.offsetY - centerY) * (1 - k) + v.py * k;
+    v.zoom = nz;
+    invalidateFrame();
+  }, { passive: false });
+  const labelAt=(x,y)=>app.yardHits.trains.slice().reverse().find(h=>Math.abs(x-h.labelX)<=h.labelW/2+3 && Math.abs(y-h.labelY)<=h.labelH/2+3);
+  yc.addEventListener('pointerdown', e => {
+    if(e.button!==0 || !e.isPrimary || app.drag) return;
+    e.preventDefault();clearTimeout(yardClickTimer);hideTip();app._ydragMoved=false;
+    const upper=e.offsetY<yardPanels(yc.clientWidth,yc.clientHeight,app.yardStation).detail.top;
+    app.activeYardPanel=upper?'overview':'detail';
+    const hit=labelAt(e.offsetX,e.offsetY);
+    if(hit) app.drag={kind:'label',pointerId:e.pointerId,labelKey:hit.labelKey,startX:e.clientX,startY:e.clientY,originX:hit.labelX,originY:hit.labelY,labelX:hit.labelX,labelY:hit.labelY,moved:false};
+    else {
+      const v=upper?app.yardMainView:app.yardView;
+      app.drag={kind:'yard',pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,px:v.px,py:v.py,view:v};
+    }
+    yc.setPointerCapture(e.pointerId);
+  });
+  yc.addEventListener('pointermove', e => {
+    const d=app.drag;if(!d || d.pointerId!==e.pointerId) return;
+    const dx=e.clientX-d.startX,dy=e.clientY-d.startY;
+    if(Math.abs(dx)+Math.abs(dy)>3) {app._ydragMoved=true;d.moved=true;}
+    if(!d.moved) return;
+    hideTip();app.hoverSvc=null;
+    if(d.kind==='label') {d.labelX=d.originX+dx;d.labelY=d.originY+dy;}
+    else {d.view.px=d.px+dx;d.view.py=d.py+dy;}
+    yc.classList.add('grabbing');renderAll(performance.now());
+  });
+  const finishYardDrag=(e,cancel=false)=>{
+    const d=app.drag;if(!d || d.pointerId!==e.pointerId) return;
+    if(d.kind==='label' && d.moved && !cancel) {
+      renderAll(performance.now());
+      const hit=app.yardHits.trains.find(h=>h.labelKey===d.labelKey);
+      if(hit) app.yardLabelOffsets[d.labelKey]={x:hit.labelX-hit.autoLabelX,y:hit.labelY-hit.autoLabelY};
+    }
+    app.drag=null;yc.classList.remove('grabbing');
+    if(yc.hasPointerCapture(e.pointerId)) yc.releasePointerCapture(e.pointerId);
+    renderAll(performance.now());
+  };
+  yc.addEventListener('pointerup', e=>finishYardDrag(e));
+  yc.addEventListener('pointercancel', e=>finishYardDrag(e,true));
+  yc.addEventListener('lostpointercapture', e=>finishYardDrag(e,true));
+  yc.addEventListener('mousemove', e => {
+    if(app.drag) return;
+    yc.classList.remove('grabbing');
+    yc.style.cursor=labelAt(e.offsetX,e.offsetY)?'grab':'';
+    const hit = yardHit(app.yardHits, e.offsetX, e.offsetY);
+    if (hit && hit.type === 'train' && hit.item.svcId) {
+      app.hoverSvc = hit.item.svcId;
+      showTip(e, hit.item.svcId);
+    } else if (hit && hit.type === 'station') {
+      app.hoverSvc=null;hideTip();
+    } else { app.hoverSvc = null; hideTip(); }
+  });
+  yc.addEventListener('mouseleave', () => { app.hoverSvc = null; hideTip();if(!app.drag || app.drag.pointerId===undefined) app.drag=null; });
+  yc.addEventListener('dblclick', e => {
+    clearTimeout(yardClickTimer);
+    const hit=labelAt(e.offsetX,e.offsetY);
+    if(hit) {delete app.yardLabelOffsets[hit.labelKey];renderAll(performance.now());return;}
+    if(e.offsetY<yardPanels(yc.clientWidth,yc.clientHeight,app.yardStation).detail.top) app.yardMainView={zoom:1,px:0,py:0};
+    else app.yardView = { zoom: 1, px: 0, py: 0 };
+    invalidateFrame();
+  });
+  yc.addEventListener('click', e => {
+    if (app._ydragMoved) { app._ydragMoved = false; return; }
+    clearTimeout(yardClickTimer);
+    if (e.detail > 1) return;
+    const hit = yardHit(app.yardHits, e.offsetX, e.offsetY);
+    if (!hit) return;
+    // 让双击先完成，避免第一次点击打开弹窗后挡住第二次点击。
+    yardClickTimer = setTimeout(() => {
+      if (hit.type === 'train' && hit.item.svcId) openModal(hit.item.svcId);
+      else if (hit.type === 'station') selectYardStation(hit.item.idx);
+    }, 250);
+  });
+
+  // 运行图交互
+  const gc = $('#graphCanvas');
+  const clampSpan = s => Math.max(0.6 * 3600, Math.min(19 * 3600, s));
+  const zoomAt = (f, cx) => {
+    const v = app.graphView, span = v.t1 - v.t0;
+    const newSpan = clampSpan(span * f);
+    if (app.followMode) { app.span = newSpan; return; }
+    const canvasW = gc.clientWidth;
+    const plotW = canvasW - GRAPH_PAD.l - GRAPH_PAD.r;
+    const fx = cx == null ? 0.5 : Math.max(0, Math.min(1, (cx - GRAPH_PAD.l) / plotW));
+    const tc = v.t0 + span * fx;
+    app.graphView = { t0: tc - newSpan * fx, t1: tc + newSpan * (1 - fx) };
+    app.span = newSpan;
+  };
+  $('#btnViewReset').onclick=()=>{
+    if (app.tab==='graph') {
+      app.followMode=true;
+      app.span=2.6*3600;
+    } else {
+      app.yardMainView={zoom:1,px:0,py:0};
+      app.yardView={zoom:1,px:0,py:0};
+    }
+    hideTip();
+    invalidateFrame();
+  };
+  const buttonZoom=factor=>{
+    if (app.tab==='graph') zoomAt(1/factor);
+    else {
+      const view=app.activeYardPanel==='overview'?app.yardMainView:app.yardView;
+      const zoom=Math.max(.55,Math.min(7,view.zoom*factor));
+      const ratio=zoom/view.zoom;
+      view.px*=ratio;
+      view.py*=ratio;
+      view.zoom=zoom;
+    }
+    invalidateFrame();
+  };
+  $('#btnZoomIn').onclick=()=>buttonZoom(1.25);
+  $('#btnZoomOut').onclick=()=>buttonZoom(.8);
+  gc.addEventListener('dblclick', () => { app.followMode = true; app.span = 2.6 * 3600; invalidateFrame(); });
+  gc.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.deltaY > 0 ? 1.25 : 0.8, e.offsetX); invalidateFrame(); }, { passive: false });
+  gc.addEventListener('pointerdown', e => {
+    if (e.button!==0 || !e.isPrimary) return;
+    app.drag={x:e.offsetX,view0:{...app.graphView},pointerId:e.pointerId};
+    app._dragMoved=false;
+    gc.setPointerCapture(e.pointerId);
+  });
+  const finishGraphDrag=e=>{
+    if (app.drag?.view0 && app.drag.pointerId===e.pointerId) app.drag=null;
+    gc.classList.remove('grabbing');
+  };
+  for (const name of ['pointerup','pointercancel','lostpointercapture']) gc.addEventListener(name,finishGraphDrag);
+  gc.addEventListener('pointermove', e => {
+    if (app.drag?.view0 && app.drag.pointerId===e.pointerId) {
+      const dx = e.offsetX - app.drag.x;
+      if (Math.abs(dx) > 3) { app.followMode = false; app._dragMoved = true; }
+      const span = app.drag.view0.t1 - app.drag.view0.t0;
+      const secPerPx = span / (gc.clientWidth - GRAPH_PAD.l - GRAPH_PAD.r);
+      app.graphView = { t0: app.drag.view0.t0 - dx * secPerPx, t1: app.drag.view0.t1 - dx * secPerPx };
+      gc.classList.add('grabbing');
+      invalidateFrame();
+      return;
+    }
+    gc.classList.remove('grabbing');
+    const id = graphHit(app.lastState, app.graphView, e.offsetX, e.offsetY, gc.clientWidth, gc.clientHeight);
+    if (app.hoverSvc !== id) invalidateFrame();
+    app.hoverSvc = id;
+    showTip(e, id);
+  });
+  gc.addEventListener('pointerleave', () => { app.hoverSvc=null; hideTip(); invalidateFrame(); });
+  gc.addEventListener('click', e => {
+    if (app._dragMoved) { app._dragMoved = false; return; }
+    const id = graphHit(app.lastState, app.graphView, e.offsetX, e.offsetY, gc.clientWidth, gc.clientHeight);
+    if (id) openModal(id);
+  });
+
+  // 列车信息表
+  $('#trainBody').addEventListener('click', e => {
+    const tr = e.target.closest('tr');
+    if (tr && tr.dataset.id) openModal(tr.dataset.id);
+  });
+  // 弹窗
+  const modalHead=$('.m-head'),modalBox=$('.m-box');
+  modalHead.title='拖动标题栏移动窗口，双击标题栏恢复居中';
+  modalHead.addEventListener('pointerdown',e=>{
+    if(e.button!==0 || e.target.closest('button,a,input,select,textarea')) return;
+    const rect=modalBox.getBoundingClientRect();
+    app.modalDrag={pointerId:e.pointerId,x:e.clientX,y:e.clientY,left:rect.left,top:rect.top};
+    modalHead.setPointerCapture(e.pointerId);modalHead.classList.add('dragging');e.preventDefault();
+  });
+  modalHead.addEventListener('pointermove',e=>{
+    const d=app.modalDrag;if(!d || d.pointerId!==e.pointerId) return;
+    app.modalPosition={x:d.left+e.clientX-d.x,y:d.top+e.clientY-d.y};placeModal();
+  });
+  for(const event of ['pointerup','pointercancel','lostpointercapture']) modalHead.addEventListener(event,e=>{
+    if(app.modalDrag?.pointerId===e.pointerId) finishModalDrag();
+  });
+  modalHead.addEventListener('dblclick',e=>{
+    if(e.target.closest('button')) return;
+    finishModalDrag();app.modalPosition=null;
+    modalBox.style.position='';modalBox.style.left='';modalBox.style.top='';
+  });
+  window.addEventListener('resize',placeModal);
+  const resizeObserver = new ResizeObserver(invalidateFrame);
+  resizeObserver.observe(yc);
+  resizeObserver.observe(gc);
+  new ResizeObserver(placeModal).observe(modalBox);
+  $('#btnModalClose').onclick = closeModal;
+  $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+}
+
+function updateViewHint() {
+  $('#viewHint').textContent = app.tab === 'yard'
+    ? '滚轮或按钮缩放 · 拖动平移或移动车次窗 · 点击查看'
+    : '滚轮或按钮缩放 · 拖动平移 · 双击恢复跟随 · 点击车次';
+}
+
+function updatePlayBtn() { $('#btnPlay').textContent = app.sim.playing ? '⏸ 暂停' : '▶ 播放'; }
+
+let tipEl = null;
+function showTip(e, id) {
+  if (!id) { hideTip(); return; }
+  const st = app.lastState.svcState[id];
+  if (!st) { hideTip(); return; }
+  const t = app.lastState.t;
+  const ns = nextStop(st, t);
+  if (!tipEl) { tipEl = $('#graphTip'); }
+  tipEl.innerHTML = `<div class="tp-head">${displayServiceCode(st.svc)} <span class="tp-dir ${st.svc.dir}">${st.svc.dir === 'down' ? '下行' : '上行'}</span>
+    <span class="tp-set">${setText(st.svc)}</span></div>
+    <div class="tp-row">状态 <b>${statusText(st, t)}</b></div>
+    ${st.phase === 'run' ? `<div class="tp-row">里程 <b>K${st.seg.km.toFixed(2)}</b></div>` : ''}
+    ${st.phase === 'run' ? `<div class="tp-row">速度（模拟） <b>${(st.seg.speed || 0).toFixed(1)} km/h · ${st.seg.action}</b></div>` : ''}
+    ${ns ? `<div class="tp-row">下一站 <b>${STATIONS[ns.si].short} ${fmtHM(ns.arr)}</b>${ns.arr > t ? ` · T-${fmtOff(ns.arr - t)}` : ''}</div>` : ''}
+`;
+  const pad = 14, w = 240;
+  let x = e.clientX + pad, y = e.clientY + pad;
+  if (x + w > window.innerWidth - 8) x = e.clientX - w - pad;
+  if (y + 130 > window.innerHeight - 8) y = e.clientY - 130;
+  tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px';
+  tipEl.classList.add('on');
+}
+function hideTip() { if (tipEl) tipEl.classList.remove('on'); }
+
+let toastTimer = null;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = displayServiceText(msg,app.sim.byId);
+  el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('on'), 2400);
+}
+
+/* ---------------- 启动 ---------------- */
+let sim0 = null;
+function boot() {
+  window.__app = app;
+  restoreTheme();
+  sim0 = new Sim();
+  sim0.jump(7 * 3600 + 30 * 60);
+  app.sim = sim0;
+  const q = new URLSearchParams(location.search);
+  if (q.get('t')) {
+    const parts = q.get('t').split(':').map(Number);
+    sim0.jump((parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0));
+    app.followMode = true;
+  }
+  if (q.get('speed')) { const speed = Number(q.get('speed')); if ([1, 15, 60].includes(speed)) app.speed = speed; }
+  sim0.playing = q.get('play') !== '0';
+  // 可选初始视图与下屏车站
+  const tabQ = q.get('tab');
+  if (tabQ && ['yard', 'graph'].includes(tabQ)) {
+    app.tab = tabQ;
+    $$('.vt').forEach(x => x.classList.toggle('on', x.dataset.v === tabQ));
+    $('#yardCanvas').classList.toggle('hidden', tabQ !== 'yard');
+    $('#graphCanvas').classList.toggle('hidden', tabQ !== 'graph');
+  }
+  updateViewHint();
+  $$('.spd').forEach(x => x.classList.toggle('on', parseInt(x.dataset.spd, 10) === app.speed));
+  bindUI();
+  updatePlayBtn();
+  const stQ = q.get('station');
+  if (stQ !== null && stQ !== '') selectYardStation(Math.max(0, Math.min(YS.length - 1, parseInt(stQ, 10) || 0)));
+  app.lastFrame = performance.now();
+  try { renderAll(app.lastFrame); } catch (e) { console.error('首帧渲染异常', e); }
+  requestAnimationFrame(loop);
+}
+function loop(ts) {
+  const dt = Math.min(0.6, (ts - app.lastFrame) / 1000) || 0;
+  app.lastFrame = ts;
+  const sim = app.sim;
+  const wasPlaying = sim.playing;
+  if (wasPlaying) {
+    sim.time += dt * app.speed;
+    if (sim.time >= CFG.DAY_END) { sim.time = CFG.DAY_END; sim.playing = false; updatePlayBtn(); }
+  }
+  if (wasPlaying || app.frameDirty || app.lastState?.t !== sim.time) {
+    try { renderAll(ts); } catch (e) { console.error('渲染异常', e); }
+  }
+  requestAnimationFrame(loop);
+}
+document.addEventListener('DOMContentLoaded', boot);
+
+</script>
+</body>
+</html>
