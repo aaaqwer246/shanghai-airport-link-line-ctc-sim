@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<!-- 微信公众号：Guillaume的工作间 -->
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>机场联络线 · 行车调度仿真终端</title>
+<style>
+__CSS__
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- 标题栏 -->
+  <header id="titlebar">
+    <div class="tb-left">
+      <span class="tb-app">上海市域铁路 机场联络线</span>
+      <span class="tb-sep">|</span>
+      <span class="tb-sub">行车调度终端 · 仿真</span>
+    </div>
+    <span id="publisherMark">微信公众号：Guillaume的工作间</span>
+    <div class="tb-mid">
+      <span class="led ok" id="ledStatus"><i></i><b>CTC 推演</b></span>
+      <span id="modeLabel">运行图推演</span>
+    </div>
+    <div class="tb-right">
+      <span id="clock">07:30:00</span>
+      <span id="dateLine">方案日 2026-10-08</span>
+    </div>
+  </header>
+
+  <!-- 微信公众号：Guillaume的工作间 -->
+  <!-- 工具栏 -->
+  <div id="menubar">
+    <div class="tools">
+      <button id="btnPlay" class="gbtn">▶ 播放</button>
+      <span class="tsep"></span>
+      <span class="lb">倍速</span>
+      <button class="spd gbtn on" data-spd="1">1×</button>
+      <button class="spd gbtn" data-spd="15">15×</button>
+      <button class="spd gbtn" data-spd="60">60×</button>
+      <span class="tsep"></span>
+      <button id="btnReset" class="gbtn">↺ 复位</button>
+      <button id="btnTouch" class="gbtn" aria-pressed="true">触控模式</button>
+      <span class="tsep"></span>
+      <div class="time-jump">
+        <label class="lb" for="jumpTime">时刻跳转</label>
+        <input id="jumpTime" class="sel" type="text" placeholder="HH:MM:SS" title="时:分 或 时:分:秒" maxlength="8" list="jumpOptions" autocomplete="off" spellcheck="false">
+        <datalist id="jumpOptions">
+          <option value="05:45:00" label="首班"></option>
+          <option value="07:15:00" label="早高峰"></option>
+          <option value="12:00:00" label="午间"></option>
+          <option value="17:45:00" label="晚高峰"></option>
+          <option value="22:30:00" label="末班前"></option>
+        </datalist>
+        <button id="btnJump" class="gbtn">跳转</button>
+      </div>
+      <span class="lb" id="currentTimetable">本地运行图 · 图定 15 分钟</span>
+      <select id="themeSelect" class="sel" aria-label="界面主题" title="切换黑底 / 白底主题"><option value="dark">黑底</option><option value="light">白底</option></select>
+      <button id="btnFullscreen" class="screen-btn" aria-label="全屏显示">全屏</button>
+    </div>
+  </div>
+
+  <!-- 微信公众号：Guillaume的工作间 -->
+  <!-- 主体 -->
+  <div id="main">
+    <div id="viewCol">
+      <div id="viewTabs">
+        <button class="vt on" data-v="yard">站场监视 · 配线</button>
+        <button class="vt" data-v="graph">列车运行图</button>
+        <div class="canvas-tools" role="group" aria-label="图面缩放">
+          <button id="btnZoomOut" class="gbtn" aria-label="缩小图面">−</button>
+          <button id="btnZoomIn" class="gbtn" aria-label="放大图面">＋</button>
+          <button id="btnViewReset" class="gbtn">图面复位</button>
+        </div>
+        <span class="vt-hint" id="viewHint">滚轮缩放 · 拖拽平移 · 双击复位 · 点击车次/车站</span>
+      </div>
+      <canvas id="yardCanvas"></canvas>
+      <canvas id="graphCanvas" class="hidden"></canvas>
+      <div id="turnoutList" role="region" aria-label="本站道岔状态" tabindex="0" hidden><ul></ul></div>
+    </div>
+    <div id="sideCol">
+      <section class="panel" id="limitPanel">
+        <button type="button" class="panel-h panel-toggle" data-panel-toggle="limitPanel" aria-expanded="true" aria-controls="sectionLimits"><span>区间限速</span><span class="ph-count">km/h</span></button>
+        <div id="sectionLimits"></div>
+      </section>
+      <section class="panel" id="trainPanel">
+        <button type="button" class="panel-h panel-toggle" data-panel-toggle="trainPanel" aria-expanded="true" aria-controls="trainBody">
+          <span>在途列车</span>
+          <span class="ph-count" id="trainCount"></span>
+        </button>
+        <div class="panel-b scroll" id="trainBody">
+          <table class="ltt" hidden>
+            <thead><tr><th>车次</th><th>车底</th><th>作业</th><th>km/h</th><th>位置</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div class="empty-state">当前无在途列车</div>
+        </div>
+      </section>
+      <section class="panel" id="alarmPanel">
+        <button type="button" class="panel-h panel-toggle" data-panel-toggle="alarmPanel" aria-expanded="true" aria-controls="alarmBody">
+          <span>调度事件</span>
+          <span class="ph-count" id="alarmCount"></span>
+        </button>
+        <div class="panel-b scroll" id="alarmBody"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 微信公众号：Guillaume的工作间 -->
+  <!-- 状态栏 -->
+  <footer id="statusbar">
+    <span>本地运行图 · 离线仿真 · v39.16</span>
+    <span>在线列车：<b id="sbOnline">0</b></span>
+    <span>已终到：<b id="sbDone">0</b> 趟</span>
+    <span>待避：<b id="sbHold">0</b></span>
+    <span class="sb-right">7 站 · 本地配线 · 速度/信号/区段为模拟</span>
+  </footer>
+</div>
+
+<div id="graphTip"></div>
+<div id="toast"></div>
+
+<div id="modal">
+  <div class="m-box">
+    <div class="m-head">
+      <h3 id="modalTitle">—</h3>
+      <button id="btnModalClose">✕ 关闭</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+__DATA__
+</script>
+<script>
+__ENGINE__
+</script>
+<script>
+__RENDER__
+</script>
+<script>
+__YARD__
+</script>
+<script>
+__APP__
+</script>
+</body>
+</html>
